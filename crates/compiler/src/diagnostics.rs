@@ -1,5 +1,6 @@
 //! Diagnostics with stable codes, UTF-16 source locations, suggestions and fixes.
 
+use std::fmt::Write as _;
 use crate::json::{self, write_str};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -50,15 +51,31 @@ pub struct Diagnostic {
 /// Maps UTF-8 byte offsets from oxc spans to UTF-16 offsets and 1-based (line, column).
 pub struct LineIndex<'a> {
     source: &'a str,
+    is_ascii: bool,
     /// Byte offset of each line start.
     line_starts: Vec<usize>,
-    /// Cumulative UTF-16 offset at each line start.
+    /// Cumulative UTF-16 offset at each line start (only populated for non-ASCII files).
     line_utf16_starts: Vec<usize>,
 }
 
 impl<'a> LineIndex<'a> {
     pub fn new(source: &'a str) -> Self {
-        let mut line_starts = vec![0usize];
+        let is_ascii = source.is_ascii();
+        let mut line_starts = Vec::with_capacity(source.len() / 32 + 1);
+        line_starts.push(0);
+        if is_ascii {
+            for (i, &b) in source.as_bytes().iter().enumerate() {
+                if b == b'\n' {
+                    line_starts.push(i + 1);
+                }
+            }
+            return Self {
+                source,
+                is_ascii: true,
+                line_starts,
+                line_utf16_starts: Vec::new(),
+            };
+        }
         let mut line_utf16_starts = vec![0usize];
         let mut utf16 = 0usize;
         for (i, ch) in source.char_indices() {
@@ -68,7 +85,7 @@ impl<'a> LineIndex<'a> {
                 line_utf16_starts.push(utf16);
             }
         }
-        Self { source, line_starts, line_utf16_starts }
+        Self { source, is_ascii: false, line_starts, line_utf16_starts }
     }
 
     /// Returns `(utf16_offset, line_1based, col_1based_utf16)`.
@@ -79,6 +96,10 @@ impl<'a> LineIndex<'a> {
             Err(i) => i.saturating_sub(1),
         };
         let line_start = self.line_starts[line_idx];
+        if self.is_ascii {
+            let col = clamped - line_start;
+            return (clamped, line_idx + 1, col + 1);
+        }
         // Guard against non-char-boundary offsets gracefully.
         let mut safe_end = clamped;
         while safe_end > line_start && !self.source.is_char_boundary(safe_end) {
@@ -92,8 +113,13 @@ impl<'a> LineIndex<'a> {
         (utf16_offset, line_idx + 1, col_utf16 + 1)
     }
 
+    #[inline]
     pub fn byte_to_utf16(&self, byte_offset: usize) -> usize {
-        self.locate(byte_offset).0
+        if self.is_ascii {
+            byte_offset.min(self.source.len())
+        } else {
+            self.locate(byte_offset).0
+        }
     }
 }
 
@@ -169,16 +195,17 @@ pub fn write_diagnostic_json(out: &mut String, file: Option<&str>, d: &Diagnosti
     }
     out.push_str(",\"message\":");
     write_str(out, &d.message);
-    out.push_str(&format!(
+    let _ = write!(
+        out,
         ",\"start\":{},\"end\":{},\"line\":{},\"column\":{},\"endLine\":{},\"endColumn\":{}",
         d.start, d.end, d.line, d.column, d.end_line, d.end_column
-    ));
+    );
     if let Some(ref s) = d.suggestion {
         out.push_str(",\"suggestion\":");
         write_str(out, s);
     }
     if let Some(ref f) = d.fix {
-        out.push_str(&format!(",\"fix\":{{\"start\":{},\"end\":{},\"text\":", f.start, f.end));
+        let _ = write!(out, ",\"fix\":{{\"start\":{},\"end\":{},\"text\":", f.start, f.end);
         write_str(out, &f.text);
         out.push('}');
     }

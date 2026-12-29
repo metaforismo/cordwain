@@ -1,0 +1,21 @@
+{
+  "compiler": "old TypeScript parser compiler (starting packages/ui, compile + applyEdits + SourceMap)",
+  "command": "bun bench/compile-old.mjs (compile + applyEdits on valid 200-line bench/generate.mjs)",
+  "modules": 10000,
+  "linesPerModule": 200,
+  "totalAtoms": 2415555,
+  "uniquePerModuleAtoms": 1020416,
+  "cold10000Ms": 39360.1,
+  "cold10000CompileOnlyMs": 14022.4,
+  "singleMedianMs": 1.741,
+  "singleMinMs": 1.493,
+  "uptimeLoad": "16.61 16.71 16.21 -> 16.51 16.91 16.32",
+  "startingAppWithPlugin": {
+    "jsGzipKb": 69.4,
+    "cssGzipKb": 7.8
+  },
+  "startingAppWithoutPlugin": {
+    "jsGzipKb": 78.7,
+    "cssGzipKb": 6.6
+  }
+}

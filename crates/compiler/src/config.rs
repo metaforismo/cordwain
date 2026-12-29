@@ -1,6 +1,6 @@
 //! Cordwain theme and token configuration, matching packages/cordwain/src/style/config.ts.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use crate::json::Json;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -105,28 +105,45 @@ pub struct Config {
     pub media: Vec<MediaDef>,
     /// Cached set of every CSS variable name without `--` and prefix.
     var_names: BTreeSet<String>,
+    scale_sets: [HashSet<String>; 10],
+    text_set: HashSet<String>,
+    keyframe_set: HashSet<String>,
+    screen_map: HashMap<String, u32>,
 }
 
 impl Config {
     pub fn rebuild_cache(&mut self) {
         self.var_names.clear();
+        for s in &mut self.scale_sets {
+            s.clear();
+        }
+        self.text_set.clear();
+        self.keyframe_set.clear();
+        self.screen_map.clear();
         for (&scale, entries) in &self.scales {
             let p = scale.path();
+            let set = &mut self.scale_sets[scale as usize];
             for (name, _) in entries {
+                set.insert(name.clone());
                 self.var_names.insert(format!("{p}{name}"));
             }
         }
         for (name, _) in &self.text {
+            self.text_set.insert(name.clone());
             for part in ["size", "line", "weight"] {
                 self.var_names.insert(format!("text-{name}-{part}"));
             }
         }
+        for (name, _) in &self.keyframes {
+            self.keyframe_set.insert(name.clone());
+        }
+        for (name, px) in &self.screens {
+            self.screen_map.insert(name.clone(), *px);
+        }
     }
 
     pub fn has_token(&self, scale: ScaleName, name: &str) -> bool {
-        self.scales
-            .get(&scale)
-            .is_some_and(|list| list.iter().any(|(k, _)| k == name))
+        self.scale_sets[scale as usize].contains(name)
     }
 
     pub fn token_keys(&self, scale: ScaleName) -> Vec<&str> {
@@ -144,7 +161,7 @@ impl Config {
     }
 
     pub fn has_text(&self, name: &str) -> bool {
-        self.text.iter().any(|(k, _)| k == name)
+        self.text_set.contains(name)
     }
 
     pub fn text_keys(&self) -> Vec<&str> {
@@ -152,7 +169,7 @@ impl Config {
     }
 
     pub fn has_keyframe(&self, name: &str) -> bool {
-        self.keyframes.iter().any(|(k, _)| k == name)
+        self.keyframe_set.contains(name)
     }
 
     pub fn keyframe_body(&self, name: &str) -> Option<&str> {
@@ -167,7 +184,7 @@ impl Config {
     }
 
     pub fn screen(&self, name: &str) -> Option<u32> {
-        self.screens.iter().find(|(k, _)| k == name).map(|(_, v)| *v)
+        self.screen_map.get(name).copied()
     }
 
     pub fn screen_keys(&self) -> Vec<&str> {
@@ -375,6 +392,10 @@ impl Config {
             themes: Vec::new(),
             media,
             var_names: BTreeSet::new(),
+            scale_sets: std::array::from_fn(|_| HashSet::new()),
+            text_set: HashSet::new(),
+            keyframe_set: HashSet::new(),
+            screen_map: HashMap::new(),
         };
         cfg.rebuild_cache();
         cfg

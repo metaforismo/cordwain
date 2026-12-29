@@ -57,6 +57,7 @@ fn is_word_char(ch: char) -> bool {
 
 struct MapWriter<'a> {
     code: &'a str,
+    is_ascii: bool,
     line_starts: Vec<usize>,
     cur_line: usize,
     out: String,
@@ -70,14 +71,16 @@ struct MapWriter<'a> {
 
 impl<'a> MapWriter<'a> {
     fn new(code: &'a str) -> Self {
-        let mut line_starts = vec![0usize];
-        for (i, b) in code.bytes().enumerate() {
+        let mut line_starts = Vec::with_capacity(code.len() / 32 + 1);
+        line_starts.push(0);
+        for (i, &b) in code.as_bytes().iter().enumerate() {
             if b == b'\n' {
                 line_starts.push(i + 1);
             }
         }
         Self {
             code,
+            is_ascii: code.is_ascii(),
             line_starts,
             cur_line: 0,
             out: String::with_capacity(code.len() + 256),
@@ -90,6 +93,7 @@ impl<'a> MapWriter<'a> {
         }
     }
 
+    #[inline]
     fn position(&mut self, offset: usize) -> (i64, i64) {
         let clamped = offset.min(self.code.len());
         while self.cur_line + 1 < self.line_starts.len()
@@ -101,6 +105,9 @@ impl<'a> MapWriter<'a> {
             self.cur_line -= 1;
         }
         let ls = self.line_starts[self.cur_line];
+        if self.is_ascii {
+            return (self.cur_line as i64, (clamped - ls) as i64);
+        }
         let mut safe_end = clamped;
         while safe_end > ls && !self.code.is_char_boundary(safe_end) {
             safe_end -= 1;
@@ -174,6 +181,24 @@ impl<'a> MapWriter<'a> {
         }
         self.out.push_str(text);
     }
+}
+
+/// Fast path when no source map is requested: pure slice splice with zero VLQ work.
+pub fn apply_edits_only(code: &str, edits: &[Edit]) -> Result<String, String> {
+    let mut sorted: Vec<&Edit> = edits.iter().collect();
+    sorted.sort_by_key(|e| (e.start, e.end));
+    let mut out = String::with_capacity(code.len() + 256);
+    let mut from = 0usize;
+    for edit in sorted {
+        if edit.start < from || edit.end > code.len() || edit.start > edit.end {
+            return Err("Two edits overlap or are out of bounds.".to_string());
+        }
+        out.push_str(&code[from..edit.start]);
+        out.push_str(&edit.text);
+        from = edit.end;
+    }
+    out.push_str(&code[from..]);
+    Ok(out)
 }
 
 /// Applies non-overlapping UTF-8 edits and produces a v3 SourceMap with UTF-16 columns.

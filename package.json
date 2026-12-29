@@ -18,6 +18,8 @@
     "bench:single": "node bench/single.mjs",
     "bench:wasm": "node bench/wasm-size.mjs",
     "bench:app": "node bench/app-size.mjs",
+    "bench:static": "node bench/static-only.mjs",
+    "bench:check": "node bench/check-1k.mjs",
     "bench:sizes": "node bench/sizes.mjs"
   },
   "devDependencies": {
