@@ -17,7 +17,7 @@ export function StatusDot({ status, label, showLabel = false, className, style }
   const { word, path } = STATUS[status];
   const tone = { passed: "success", failed: "danger", warning: "warning", skipped: "ink-tertiary", running: "thread", unknown: "ink-tertiary" } as const;
   return (
-    <span {...baseStyle({ display: "inline-flex", alignItems: "center", gap: 6, text: "body" }, { className, style })}>
+    <span {...baseStyle({ display: "inline-flex", alignItems: "center", gap: 6, text: "body", verticalAlign: "top" }, { className, style })}>
       <svg
         width={14} height={14} viewBox="0 0 16 16" fill="none" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
         strokeDasharray={status === "unknown" ? "2 2.6" : undefined}
@@ -53,7 +53,7 @@ export function Avatar({ name, src, size = 24, kind = "person", present = false,
   const [broken, setBroken] = useState<string | null>(null);
   const round = kind === "person";
   return (
-    <span role="img" aria-label={present ? `${name}, here now` : name} {...baseStyle({ position: "relative", display: "inline-grid", placeItems: "center", size, shrink: 0, r: round ? "full" : size / 4, bg: "selected", color: "accent-ink", fontSize: size > 20 ? size * 0.4 : 11, lineHeight: size, fontWeight: 600, userSelect: "none" }, { className, style })}>
+    <span role="img" aria-label={present ? `${name}, here now` : name} {...baseStyle({ position: "relative", display: "inline-grid", placeItems: "center", size, shrink: 0, r: round ? "full" : size / 4, bg: "color-mix(in srgb, $accent-ink 15%, $overlay)", color: "accent-ink", fontSize: size > 20 ? size * 0.4 : 11, lineHeight: size, fontWeight: 600, userSelect: "none" }, { className, style })}>
       {src && broken !== src ? (
         <img src={src} alt="" draggable={false} onError={() => setBroken(src)} {...baseStyle({ size: "100%", objectFit: "cover", r: round ? "full" : size / 4, display: "block" })} />
       ) : size > 20 ? initials(name) : initials(name.trim().split(/\s/)[0] ?? "")}

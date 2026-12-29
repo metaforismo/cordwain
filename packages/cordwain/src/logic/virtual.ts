@@ -8,8 +8,10 @@ export interface VirtualOptions {
   readonly scroller: RefObject<HTMLElement | null>;
   /** Rows drawn beyond the edge, in pixels. */
   readonly overscan?: number;
-  /** Space above the first and below the last row. */
+  /** Space above the first and below the last row. A header that stays counts as space above. */
   readonly padding?: number;
+  /** Space below the last row, when it is not the same. */
+  readonly after?: number;
 }
 
 export interface Rows {
@@ -46,7 +48,7 @@ export function measure(count: number, size: VirtualOptions["size"]): Rows {
  * Which rows to draw. Scrolling inside what is drawn renders nothing: only when the edge comes near is there a new range,
  * and it reaches one more overscan ahead.
  */
-export function useVirtual({ count, size, scroller, overscan = 240, padding = 0 }: VirtualOptions) {
+export function useVirtual({ count, size, scroller, overscan = 240, padding = 0, after = padding }: VirtualOptions) {
   const rows = useMemo(() => measure(count, size), [count, size]);
   const [range, setRange] = useState<readonly [number, number]>([0, 0]);
   const drawn = useRef(range);
@@ -82,7 +84,7 @@ export function useVirtual({ count, size, scroller, overscan = 240, padding = 0 
     const [top, bottom] = [rows.top(index) + padding, rows.top(index + 1) + padding];
     if (block === "center") el.scrollTop = (top + bottom - el.clientHeight) / 2;
     else if (top - padding < el.scrollTop) el.scrollTop = top - padding;
-    else if (bottom + padding > el.scrollTop + el.clientHeight) el.scrollTop = bottom + padding - el.clientHeight;
+    else if (bottom + after > el.scrollTop + el.clientHeight) el.scrollTop = bottom + after - el.clientHeight;
     update(false);
   });
   const start = Math.min(range[0], count);

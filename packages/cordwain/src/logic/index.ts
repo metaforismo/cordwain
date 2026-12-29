@@ -23,6 +23,7 @@ export { useSheet, type SheetOptions } from "./sheet";
 export { useSplitter, type SplitterOptions } from "./splitter";
 export { rubberBand, Speed, Spring, springAt } from "./spring";
 export { closeToast, removeToast, toast, useToasts, type Toast, type ToastOptions } from "./toast";
+export { arrange, nextSort, textOf, useGrid, useMarked, type CellValue, type Filters, type GridOptions, type Sort, type TableColumn } from "./table";
 export { useSwitchDrag } from "./switch";
 export { useToolbar } from "./toolbar";
 export { useTooltip } from "./tooltip";
