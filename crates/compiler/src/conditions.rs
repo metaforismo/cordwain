@@ -235,7 +235,7 @@ pub fn matches_target(conditions: &[Condition], target: &str) -> bool {
                         return false;
                     }
                 }
-                "native" => {
+                "native" | "host" => {
                     if p == "web" {
                         return false;
                     }

@@ -1,7 +1,7 @@
 //! Lexical scope builder and const-object mutability analyzer over oxc AST.
 //! Single-pass scope collection + reference resolution, O(1) lookup by IdentifierReference span start.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use oxc_ast::ast::*;
 use oxc_span::GetSpan;
 
@@ -31,28 +31,28 @@ pub enum DeclKind<'a> {
 
 #[derive(Debug, Clone)]
 pub struct DeclInfo<'a> {
-    pub name: String,
+    pub name: &'a str,
     pub scope: ScopeId,
     pub kind: DeclKind<'a>,
     pub mutated: bool,
 }
 
 #[derive(Debug, Clone)]
-struct Scope {
+struct Scope<'a> {
     parent: Option<ScopeId>,
     is_function: bool,
-    bindings: HashMap<String, DeclId>,
+    bindings: Vec<(&'a str, DeclId)>,
 }
 
 pub struct Scopes<'a> {
-    scopes: Vec<Scope>,
+    scopes: Vec<Scope<'a>>,
     pub decls: Vec<DeclInfo<'a>>,
     /// Maps `IdentifierReference.span.start` -> resolved `DeclId`.
     ref_to_decl: HashMap<u32, DeclId>,
     /// All spans of `IdentifierReference`s that refer to a declaration, for error/usage checks.
     pub all_refs: Vec<(u32, DeclId)>,
     /// Reader names treated as non-mutating consumers (e.g. imported style/baseStyle/variants/keyframes names).
-    safe_readers: HashSet<String>,
+    safe_readers: Vec<&'a str>,
 }
 
 impl<'a> Scopes<'a> {
@@ -61,21 +61,18 @@ impl<'a> Scopes<'a> {
         source: &'a str,
         is_source: &dyn Fn(&str) -> bool,
     ) -> Self {
+        let mut scopes = Vec::with_capacity(16);
+        scopes.push(Scope {
+            parent: None,
+            is_function: true,
+            bindings: Vec::with_capacity(16),
+        });
         let mut this = Self {
-            scopes: vec![Scope {
-                parent: None,
-                is_function: true,
-                bindings: HashMap::new(),
-            }],
-            decls: Vec::new(),
-            ref_to_decl: HashMap::new(),
-            all_refs: Vec::new(),
-            safe_readers: HashSet::from([
-                "style".to_string(),
-                "baseStyle".to_string(),
-                "variants".to_string(),
-                "keyframes".to_string(),
-            ]),
+            scopes,
+            decls: Vec::with_capacity(32),
+            ref_to_decl: HashMap::with_capacity(64),
+            all_refs: Vec::with_capacity(64),
+            safe_readers: vec!["style", "baseStyle", "variants", "keyframes"],
         };
 
         // Pass 1: collect top-level & nested declarations into lexical scopes.
@@ -121,7 +118,7 @@ impl<'a> Scopes<'a> {
         self.scopes.push(Scope {
             parent: Some(parent),
             is_function,
-            bindings: HashMap::new(),
+            bindings: Vec::new(),
         });
         id
     }
@@ -137,22 +134,24 @@ impl<'a> Scopes<'a> {
         scope
     }
 
-    fn add_decl(&mut self, scope: ScopeId, name: String, kind: DeclKind<'a>) -> DeclId {
+    fn add_decl(&mut self, scope: ScopeId, name: &'a str, kind: DeclKind<'a>) -> DeclId {
         let id = self.decls.len();
         self.decls.push(DeclInfo {
-            name: name.clone(),
+            name,
             scope,
             kind,
             mutated: false,
         });
-        self.scopes[scope].bindings.insert(name, id);
+        self.scopes[scope].bindings.push((name, id));
         id
     }
 
     fn lookup_in(&self, mut scope: ScopeId, name: &str) -> Option<DeclId> {
         loop {
-            if let Some(&id) = self.scopes[scope].bindings.get(name) {
-                return Some(id);
+            for &(bname, id) in self.scopes[scope].bindings.iter().rev() {
+                if bname == name {
+                    return Some(id);
+                }
             }
             scope = self.scopes[scope].parent?;
         }
@@ -164,7 +163,7 @@ impl<'a> Scopes<'a> {
         }
         match pat {
             BindingPattern::BindingIdentifier(id) => {
-                self.add_decl(scope, id.name.as_str().to_string(), DeclKind::Other);
+                self.add_decl(scope, id.name.as_str(), DeclKind::Other);
             }
             BindingPattern::ObjectPattern(obj) => {
                 for p in &obj.properties {
@@ -202,7 +201,7 @@ impl<'a> Scopes<'a> {
                     let frozen = d.init.as_ref().is_some_and(is_as_const);
                     self.add_decl(
                         target_scope,
-                        id.name.as_str().to_string(),
+                        id.name.as_str(),
                         DeclKind::Const {
                             init: d.init.as_ref(),
                             frozen,
@@ -244,11 +243,13 @@ impl<'a> Scopes<'a> {
                                     continue;
                                 }
                                 let imported = module_export_name(&s.imported);
-                                let local = s.local.name.as_str().to_string();
+                                let local = s.local.name.as_str();
                                 if source_match
                                     && matches!(imported.as_str(), "style" | "baseStyle" | "variants" | "keyframes")
                                 {
-                                    self.safe_readers.insert(local.clone());
+                                    if !self.safe_readers.contains(&local) {
+                                        self.safe_readers.push(local);
+                                    }
                                 }
                                 self.add_decl(
                                     scope,
@@ -262,16 +263,16 @@ impl<'a> Scopes<'a> {
                             ImportDeclarationSpecifier::ImportDefaultSpecifier(s) => {
                                 self.add_decl(
                                     scope,
-                                    s.local.name.as_str().to_string(),
+                                    s.local.name.as_str(),
                                     DeclKind::ImportDefault {
                                         specifier: spec_str.clone(),
                                     },
                                 );
                             }
                             ImportDeclarationSpecifier::ImportNamespaceSpecifier(s) => {
-                                let local = s.local.name.as_str().to_string();
-                                if source_match {
-                                    self.safe_readers.insert(local.clone());
+                                let local = s.local.name.as_str();
+                                if source_match && !self.safe_readers.contains(&local) {
+                                    self.safe_readers.push(local);
                                 }
                                 self.add_decl(
                                     scope,
@@ -291,12 +292,12 @@ impl<'a> Scopes<'a> {
             Statement::ExportDefaultDeclaration(exp) => match &exp.declaration {
                 ExportDefaultDeclarationKind::FunctionDeclaration(f) => {
                     if let Some(id) = &f.id {
-                        self.add_decl(scope, id.name.as_str().to_string(), DeclKind::Other);
+                        self.add_decl(scope, id.name.as_str(), DeclKind::Other);
                     }
                 }
                 ExportDefaultDeclarationKind::ClassDeclaration(c) => {
                     if let Some(id) = &c.id {
-                        self.add_decl(scope, id.name.as_str().to_string(), DeclKind::Other);
+                        self.add_decl(scope, id.name.as_str(), DeclKind::Other);
                     }
                 }
                 _ => {}
@@ -306,16 +307,16 @@ impl<'a> Scopes<'a> {
             }
             Statement::FunctionDeclaration(f) => {
                 if let Some(id) = &f.id {
-                    self.add_decl(scope, id.name.as_str().to_string(), DeclKind::Other);
+                    self.add_decl(scope, id.name.as_str(), DeclKind::Other);
                 }
             }
             Statement::ClassDeclaration(c) => {
                 if let Some(id) = &c.id {
-                    self.add_decl(scope, id.name.as_str().to_string(), DeclKind::Other);
+                    self.add_decl(scope, id.name.as_str(), DeclKind::Other);
                 }
             }
             Statement::TSEnumDeclaration(e) => {
-                self.add_decl(scope, e.id.name.as_str().to_string(), DeclKind::Other);
+                self.add_decl(scope, e.id.name.as_str(), DeclKind::Other);
             }
             // Hoist `var` out of control-flow blocks into the enclosing function scope.
             Statement::BlockStatement(b) => {
@@ -460,16 +461,16 @@ impl<'a> Scopes<'a> {
             Declaration::VariableDeclaration(v) => self.collect_var_decl(v, scope, false, depth + 1),
             Declaration::FunctionDeclaration(f) => {
                 if let Some(id) = &f.id {
-                    self.add_decl(scope, id.name.as_str().to_string(), DeclKind::Other);
+                    self.add_decl(scope, id.name.as_str(), DeclKind::Other);
                 }
             }
             Declaration::ClassDeclaration(c) => {
                 if let Some(id) = &c.id {
-                    self.add_decl(scope, id.name.as_str().to_string(), DeclKind::Other);
+                    self.add_decl(scope, id.name.as_str(), DeclKind::Other);
                 }
             }
             Declaration::TSEnumDeclaration(e) => {
-                self.add_decl(scope, e.id.name.as_str().to_string(), DeclKind::Other);
+                self.add_decl(scope, e.id.name.as_str(), DeclKind::Other);
             }
             _ => {}
         }
@@ -689,16 +690,16 @@ impl<'a> Scopes<'a> {
             }
             Statement::FunctionDeclaration(f) => {
                 if let Some(id) = &f.id {
-                    self.add_decl(scope, id.name.as_str().to_string(), DeclKind::Other);
+                    self.add_decl(scope, id.name.as_str(), DeclKind::Other);
                 }
             }
             Statement::ClassDeclaration(c) => {
                 if let Some(id) = &c.id {
-                    self.add_decl(scope, id.name.as_str().to_string(), DeclKind::Other);
+                    self.add_decl(scope, id.name.as_str(), DeclKind::Other);
                 }
             }
             Statement::TSEnumDeclaration(e) => {
-                self.add_decl(scope, e.id.name.as_str().to_string(), DeclKind::Other);
+                self.add_decl(scope, e.id.name.as_str(), DeclKind::Other);
             }
             _ => {}
         }
@@ -707,7 +708,7 @@ impl<'a> Scopes<'a> {
     fn resolve_function(&mut self, f: &'a Function<'a>, scope: ScopeId, depth: usize, source: &'a str) {
         let fn_scope = self.new_scope(scope, true);
         if let Some(id) = &f.id {
-            self.add_decl(fn_scope, id.name.as_str().to_string(), DeclKind::Other);
+            self.add_decl(fn_scope, id.name.as_str(), DeclKind::Other);
         }
         self.bind_formal_params(&f.params, fn_scope, depth + 1, source);
         if let Some(body) = &f.body {
@@ -779,7 +780,7 @@ impl<'a> Scopes<'a> {
         }
         let cls_scope = self.new_scope(scope, false);
         if let Some(id) = &c.id {
-            self.add_decl(cls_scope, id.name.as_str().to_string(), DeclKind::Other);
+            self.add_decl(cls_scope, id.name.as_str(), DeclKind::Other);
         }
         for el in &c.body.body {
             match el {
@@ -894,11 +895,11 @@ impl<'a> Scopes<'a> {
     fn is_safe_reader_callee(&self, callee: &Expression<'a>, source: &str) -> bool {
         let bare = strip_ts_and_parens(callee);
         match bare {
-            Expression::Identifier(id) => self.safe_readers.contains(id.name.as_str()),
+            Expression::Identifier(id) => self.safe_readers.contains(&id.name.as_str()),
             Expression::StaticMemberExpression(m) => {
                 let obj_txt = slice_span(source, m.object.span()).trim();
                 let prop = m.property.name.as_str();
-                if self.safe_readers.contains(obj_txt)
+                if self.safe_readers.contains(&obj_txt)
                     && matches!(prop, "style" | "baseStyle" | "variants" | "keyframes")
                 {
                     return true;

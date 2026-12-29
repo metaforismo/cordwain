@@ -12,17 +12,25 @@ use crate::atoms::{
 use crate::conditions::{condition_key, conditions_of, matches_target, order_of};
 use crate::config::Config;
 use crate::diagnostics::{Diagnostic, Fix, LineIndex, Severity};
-use crate::edits::{apply_edits, Edit, SourceMap};
+use crate::edits::{apply_edits, apply_edits_only, Edit, SourceMap};
 use crate::evaluate::{
     evaluate, follow, has_await_or_yield, is_boolean_expr, is_pure, DepTracker,
     ExternalConstants, Known,
 };
+use crate::host::{build_host_bundle, encode_host_bundle, HostBundle};
 use crate::ir::{CallIr, EntryIr, KeyframeIr, OverrideIr, SpanLoc, ValueIr};
 use crate::json;
+use crate::native::{
+    build_native_entry, is_pure_static_entry, make_native_atom, make_native_dynamic_atom,
+    native_branch, native_same, native_tree_has_atoms, native_tree_to_value_ir,
+    write_native_entry_json, write_native_table_module, NativeAtom, NativeTableEntry, NativeTree,
+    DEP_CONTRAST, DEP_ORIENTATION, DEP_REDUCED, DEP_RTL, DEP_SCHEME, DEP_SIZE, DEP_STATE,
+    DEP_TEXT_SIZE, DEP_THEME, DEP_TOUCH,
+};
 use crate::properties::{is_pseudo_element, PSEUDO_ELEMENTS};
 use crate::scope::{static_prop_name, strip_ts_and_parens, DeclId, DeclKind, Scopes, MAX_AST_DEPTH};
 use crate::sheet::dev_rules;
-use crate::tree::{atoms_in, atoms_owned, branch, class_text, has_value, variable_text, Leaf, Test, Tree};
+use crate::tree::{atoms_in, branch, class_text, has_value, variable_text, Leaf, Test, Tree};
 use crate::value::{whole, StyleVal};
 
 pub const MAX_SOURCE_BYTES: usize = 4 * 1024 * 1024;
@@ -73,6 +81,8 @@ pub struct Compilation {
     /// Edits with UTF-16 offsets (for JS callers that inspect raw edits).
     pub edits_utf16: Vec<Edit>,
     pub atoms: Vec<Atom>,
+    pub native_tables: Vec<NativeTableEntry>,
+    pub host_bundle: Option<HostBundle>,
     pub keyframes: Vec<KeyframeIr>,
     pub diagnostics: Vec<Diagnostic>,
     pub helpers: BTreeSet<&'static str>,
@@ -142,11 +152,25 @@ struct TempVar {
 }
 
 #[derive(Debug, Clone)]
+enum NativeJsx {
+    StaticRef(String),
+    StyleExpr(String),
+    StateStyle {
+        entry: String,
+        env: String,
+        slots: Option<String>,
+    },
+    HostId(u16),
+    Spread(String),
+}
+
+#[derive(Debug, Clone)]
 struct Output {
     expression: String,
     class_name: Option<String>,
     parts: Option<(String, Option<String>)>,
     hidden: bool,
+    native_jsx: Option<NativeJsx>,
 }
 
 impl Output {
@@ -156,8 +180,28 @@ impl Output {
             class_name: Some(String::new()),
             parts: None,
             hidden: false,
+            native_jsx: None,
         }
     }
+
+    fn empty_native() -> Self {
+        Self {
+            expression: "({ style: undefined })".to_string(),
+            class_name: None,
+            parts: None,
+            hidden: false,
+            native_jsx: Some(NativeJsx::StaticRef("undefined".to_string())),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+struct NativeSlotRecord {
+    target: Target,
+    key: String,
+    cond_key: String,
+    conditions: Vec<String>,
+    tree: NativeTree,
 }
 
 #[derive(Debug, Clone)]
@@ -169,6 +213,8 @@ struct FlatEntry {
 #[derive(Debug, Clone)]
 struct SlotRecord {
     target: Target,
+    key: String,
+    cond_key: String,
     conditions: Vec<String>,
     tree: Tree,
 }
@@ -210,6 +256,8 @@ pub fn compile(source: &str, file_name: &str, opts: &CompileOptions<'_>) -> Comp
             edits: Vec::new(),
             edits_utf16: Vec::new(),
             atoms: Vec::new(),
+            native_tables: Vec::new(),
+            host_bundle: None,
             keyframes: Vec::new(),
             diagnostics: vec![diag],
             helpers: BTreeSet::new(),
@@ -306,6 +354,8 @@ pub fn compile(source: &str, file_name: &str, opts: &CompileOptions<'_>) -> Comp
             edits: Vec::new(),
             edits_utf16: Vec::new(),
             atoms: Vec::new(),
+            native_tables: Vec::new(),
+            host_bundle: None,
             keyframes: Vec::new(),
             diagnostics: Vec::new(),
             helpers: BTreeSet::new(),
@@ -327,6 +377,10 @@ pub fn compile(source: &str, file_name: &str, opts: &CompileOptions<'_>) -> Comp
         apis: &apis,
         edits: Vec::new(),
         atoms: Vec::new(),
+        seen_atoms: HashMap::new(),
+        native_tables: Vec::new(),
+        native_dedup: HashMap::new(),
+        native_helpers: BTreeSet::new(),
         keyframes: Vec::new(),
         extra_keyframes,
         const_overrides: BTreeMap::new(),
@@ -341,6 +395,9 @@ pub fn compile(source: &str, file_name: &str, opts: &CompileOptions<'_>) -> Comp
         done: HashMap::new(),
         called_api_spans: BTreeSet::new(),
         dev_source_edits: Vec::new(),
+        in_component: false,
+        component_deps: 0,
+        component_needs_env: false,
     };
 
     // Pre-pass: find all `keyframes(...)` calls so `const spin = keyframes(...)` evaluates to its string name everywhere.
@@ -365,48 +422,104 @@ pub fn compile(source: &str, file_name: &str, opts: &CompileOptions<'_>) -> Comp
         })
         .collect();
 
+    let is_native_target = matches!(opts.target, "native" | "ios" | "android" | "host");
+    let is_host_target = opts.target == "host";
+    let host_bundle = if is_host_target && !compiler.native_tables.is_empty() && compiler.diagnostics.is_empty() {
+        Some(build_host_bundle(&compiler.native_tables, opts.config))
+    } else {
+        None
+    };
+
     let (code, map) = if opts.emit_code && !compiler.edits.is_empty() && compiler.diagnostics.is_empty() {
         let mut all_edits = compiler.edits.clone();
         let mut head_code = String::new();
-        if !compiler.helpers.is_empty() {
-            let names: Vec<String> = compiler
-                .helpers
-                .iter()
-                .map(|h| format!("{h} as __{h}"))
-                .collect();
-            head_code.push_str(&format!(
-                "import {{ {} }} from {}; ",
-                names.join(", "),
-                json::quote(opts.helpers_import)
-            ));
-        }
-        if opts.dev {
-            let rules = dev_rules(&compiler.atoms, opts.config, &compiler.extra_keyframes);
-            let mut rules_json = String::from("[");
-            for (i, (ord, css)) in rules.iter().enumerate() {
-                if i > 0 {
-                    rules_json.push(',');
-                }
-                rules_json.push('[');
-                json::write_str(&mut rules_json, ord);
-                rules_json.push(',');
-                json::write_str(&mut rules_json, css);
-                rules_json.push(']');
-            }
-            rules_json.push(']');
-            let mod_id = if opts.module_id.is_empty() {
-                file_name
+        if is_native_target {
+            let native_mod = if opts.helpers_import == "virtual:cordwain/helpers" || opts.helpers_import.is_empty() {
+                "cordwain/native"
             } else {
-                opts.module_id
+                opts.helpers_import
             };
-            head_code.push_str(&format!(
-                "import {{ updateModule as __updateModule }} from {}; __updateModule({}, {}); ",
-                json::quote(opts.insert_import),
-                json::quote(mod_id),
-                rules_json
-            ));
-            if opts.source_attributes {
-                all_edits.extend(compiler.dev_source_edits.iter().cloned());
+            let mut imports: Vec<String> = Vec::new();
+            let needs_table = !compiler.native_tables.is_empty()
+                && (!is_host_target || compiler.edits.iter().any(|e| e.text.contains("__cw.")));
+            if needs_table {
+                imports.push("createTable as __cwTable".to_string());
+            }
+            if is_host_target && host_bundle.is_some() {
+                imports.push("registerHostBundle as __cwHostReg".to_string());
+            }
+            for h in &compiler.native_helpers {
+                let (alias, token) = match *h {
+                    "useEnv" => ("useEnv as __cwSub", "__cwSub"),
+                    "resolveStyle" => ("resolveStyle as __cwStyle", "__cwStyle"),
+                    "resolveProps" => ("resolveProps as __cwProps", "__cwProps"),
+                    "resolveStateStyle" => ("resolveStateStyle as __cwState", "__cwState"),
+                    "mergeNative" => ("mergeNative as __cwMerge", "__cwMerge"),
+                    "mergeEntries" => ("mergeEntries as __cwMergeEntries", "__cwMergeEntries"),
+                    "hostStyle" => ("hostStyle as __cwHostStyle", "__cwHostStyle"),
+                    other => (other, other),
+                };
+                if compiler.edits.iter().any(|e| e.text.contains(token)) {
+                    imports.push(alias.to_string());
+                }
+            }
+            if !imports.is_empty() {
+                head_code.push_str(&format!(
+                    "import {{ {} }} from {}; ",
+                    imports.join(", "),
+                    json::quote(native_mod)
+                ));
+            }
+            if needs_table {
+                let table_json = write_native_table_module(&compiler.native_tables);
+                head_code.push_str(&format!("const __cw = __cwTable({table_json}); "));
+            }
+            if let Some(ref hb) = host_bundle {
+                let bytes = encode_host_bundle(hb);
+                let b64 = base64_encode(&bytes);
+                head_code.push_str(&format!("const __cwHost = __cwHostReg({}); ", json::quote(&b64)));
+            }
+        } else {
+            if !compiler.helpers.is_empty() {
+                let names: Vec<String> = compiler
+                    .helpers
+                    .iter()
+                    .map(|h| format!("{h} as __{h}"))
+                    .collect();
+                head_code.push_str(&format!(
+                    "import {{ {} }} from {}; ",
+                    names.join(", "),
+                    json::quote(opts.helpers_import)
+                ));
+            }
+            if opts.dev {
+                let rules = dev_rules(&compiler.atoms, opts.config, &compiler.extra_keyframes);
+                let mut rules_json = String::from("[");
+                for (i, (ord, css)) in rules.iter().enumerate() {
+                    if i > 0 {
+                        rules_json.push(',');
+                    }
+                    rules_json.push('[');
+                    json::write_str(&mut rules_json, ord);
+                    rules_json.push(',');
+                    json::write_str(&mut rules_json, css);
+                    rules_json.push(']');
+                }
+                rules_json.push(']');
+                let mod_id = if opts.module_id.is_empty() {
+                    file_name
+                } else {
+                    opts.module_id
+                };
+                head_code.push_str(&format!(
+                    "import {{ updateModule as __updateModule }} from {}; __updateModule({}, {}); ",
+                    json::quote(opts.insert_import),
+                    json::quote(mod_id),
+                    rules_json
+                ));
+                if opts.source_attributes {
+                    all_edits.extend(compiler.dev_source_edits.iter().cloned());
+                }
             }
         }
         if !head_code.is_empty() {
@@ -417,9 +530,16 @@ pub fn compile(source: &str, file_name: &str, opts: &CompileOptions<'_>) -> Comp
             };
             all_edits.push(Edit { start: head, end: head, text });
         }
-        match apply_edits(source, &all_edits, file_name) {
-            Ok((out_code, sm)) => (Some(out_code), if opts.emit_map { Some(sm) } else { None }),
-            Err(_) => (None, None),
+        if opts.emit_map {
+            match apply_edits(source, &all_edits, file_name) {
+                Ok((out_code, sm)) => (Some(out_code), Some(sm)),
+                Err(_) => (None, None),
+            }
+        } else {
+            match apply_edits_only(source, &all_edits) {
+                Ok(out_code) => (Some(out_code), None),
+                Err(_) => (None, None),
+            }
         }
     } else {
         (None, None)
@@ -429,6 +549,8 @@ pub fn compile(source: &str, file_name: &str, opts: &CompileOptions<'_>) -> Comp
         edits: compiler.edits,
         edits_utf16,
         atoms: compiler.atoms,
+        native_tables: compiler.native_tables,
+        host_bundle,
         keyframes: compiler.keyframes,
         diagnostics: compiler.diagnostics,
         helpers: compiler.helpers,
@@ -450,6 +572,10 @@ struct FileCompiler<'a, 'b> {
     apis: &'b HashMap<DeclId, ApiKind>,
     edits: Vec<Edit>,
     atoms: Vec<Atom>,
+    seen_atoms: HashMap<String, usize>,
+    native_tables: Vec<NativeTableEntry>,
+    native_dedup: HashMap<String, usize>,
+    native_helpers: BTreeSet<&'static str>,
     keyframes: Vec<KeyframeIr>,
     extra_keyframes: BTreeMap<String, String>,
     const_overrides: BTreeMap<u32, Known>,
@@ -464,6 +590,9 @@ struct FileCompiler<'a, 'b> {
     done: HashMap<u32, Output>,
     called_api_spans: BTreeSet<u32>,
     dev_source_edits: Vec<Edit>,
+    in_component: bool,
+    component_deps: u32,
+    component_needs_env: bool,
 }
 
 impl<'a, 'b> FileCompiler<'a, 'b> {
@@ -715,9 +844,9 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
                                 suggestion: e.suggestion,
                                 fix: None,
                             })?;
-                            for css_prop in &t.long.css {
+                            t.long.css.for_each(|_, css_prop| {
                                 decls.push(format!("{css_prop}:{val_css}"));
-                            }
+                            });
                         }
                     }
                     if !decls.is_empty() {
@@ -767,6 +896,7 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
                     class_name: None,
                     parts: None,
                     hidden: false,
+                    native_jsx: None,
                 }
             }
             Err(m) => {
@@ -776,6 +906,7 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
                     class_name: None,
                     parts: None,
                     hidden: false,
+                    native_jsx: None,
                 }
             }
         }
@@ -783,6 +914,9 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
 
     // --- variants(...) compilation ---
     fn compile_variants_call(&mut self, call: &'a CallExpression<'a>) -> Output {
+        if self.is_native() {
+            return self.compile_native_variants_call(call);
+        }
         self.mark_callee_called(&call.callee);
         if call.arguments.len() != 1 {
             self.report("CW022", "variants() takes one configuration object.".to_string(), call.span);
@@ -992,7 +1126,7 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
                 slot_fields.push(format!("{}: {body}", json::quote(sname)));
             }
             let expr = format!("((__o = {{}}) => ({{ {} }}))", slot_fields.join(", "));
-            return Output { expression: expr, class_name: None, parts: None, hidden: false };
+            return Output { expression: expr, class_name: None, parts: None, hidden: false, native_jsx: None };
         }
 
         // Non-slotted variants:
@@ -1069,7 +1203,7 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
         } else {
             format!("((__o = {{}}) => __merge({}))", args.join(", "))
         };
-        Output { expression: expr, class_name: None, parts: None, hidden: false }
+        Output { expression: expr, class_name: None, parts: None, hidden: false, native_jsx: None }
     }
 
     fn compile_static_style_expr(
@@ -1738,7 +1872,11 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
                 return t.clone();
             }
         }
-        self.emit(layers, origin, &mut Vec::new()).expression
+        if self.is_native() {
+            self.emit_native(layers, origin, &mut Vec::new()).expression
+        } else {
+            self.emit(layers, origin, &mut Vec::new()).expression
+        }
     }
 
     fn check_argument(&self, arg: &'a Argument<'a>) -> Result<&'a Expression<'a>, Mistake> {
@@ -1801,38 +1939,54 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
                             self.report_mistake(m);
                         }
                     }
-                    let active_keys: Vec<String> = slots
+                    let has_phys_side = slots
                         .iter()
-                        .filter(|(_, s)| {
-                            let mut a = Vec::new();
-                            atoms_in(&s.tree, &mut a);
-                            !a.is_empty()
-                        })
-                        .map(|(_, s)| s.target.key())
-                        .collect();
-                    if let Err(e) = check_sides(active_keys.iter().map(String::as_str)) {
-                        self.report_mistake(Mistake {
-                            code: e.code,
-                            message: e.message,
-                            span: *layer_span,
-                            suggestion: e.suggestion,
-                            fix: None,
-                        });
+                        .any(|(_, s)| s.target.long.key == "left" || s.target.long.key == "right");
+                    if has_phys_side {
+                        let active_keys: Vec<&str> = slots
+                            .iter()
+                            .filter(|(_, s)| {
+                                let mut a = Vec::new();
+                                atoms_in(&s.tree, &mut a);
+                                !a.is_empty()
+                            })
+                            .map(|(_, s)| s.key.as_str())
+                            .collect();
+                        if let Err(e) = check_sides(active_keys) {
+                            self.report_mistake(Mistake {
+                                code: e.code,
+                                message: e.message,
+                                span: *layer_span,
+                                suggestion: e.suggestion,
+                                fix: None,
+                            });
+                        }
                     }
                 }
             }
         }
 
         let mut variables: Vec<(String, Tree)> = Vec::new();
-        let mut trees: Vec<Tree> = Vec::new();
+        let mut trees: Vec<Tree> = Vec::with_capacity(slots.len());
         for (_, slot) in slots {
-            let owned = atoms_owned(&slot.tree);
-            self.atoms.extend(owned.iter().cloned());
+            let mut slot_atoms: Vec<&Atom> = Vec::new();
+            atoms_in(&slot.tree, &mut slot_atoms);
+            for atom in &slot_atoms {
+                match self.seen_atoms.get(&atom.class_name) {
+                    Some(&idx) if self.atoms[idx].rule == atom.rule => {}
+                    _ => {
+                        let idx = self.atoms.len();
+                        self.seen_atoms.insert(atom.class_name.clone(), idx);
+                        self.atoms.push((*atom).clone());
+                    }
+                }
+            }
             if has_value(&slot.tree) {
-                if let Some(var_name) = owned.iter().find_map(|a| extract_css_var(&a.rule)) {
+                if let Some(var_name) = slot_atoms.iter().find_map(|a| extract_css_var(&a.rule)) {
                     variables.push((var_name, slot.tree.clone()));
                 }
             }
+            drop(slot_atoms);
             trees.push(slot.tree);
         }
         (names, trees, variables, ir_entries)
@@ -1854,16 +2008,8 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
         let mut cond_map: Vec<(String, Vec<String>)> = vec![(String::new(), Vec::new())];
         self.collect_conditions(&value.node, value.span, &mut cond_map)?;
         for (_, slot) in slots.iter() {
-            if slot.target.key() == key {
-                let conds = conditions_of(&slot.conditions, self.opts.config).map_err(|(msg, best)| Mistake {
-                    code: "CW002",
-                    message: msg,
-                    span: value.span,
-                    suggestion: best,
-                    fix: None,
-                })?;
-                let ck = condition_key(&conds);
-                upsert_cond_vec(&mut cond_map, ck, slot.conditions.clone());
+            if slot.key == key {
+                upsert_cond_vec(&mut cond_map, slot.cond_key.clone(), slot.conditions.clone());
             }
         }
 
@@ -1909,8 +2055,8 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
                     let idx = ir_entries.len();
                     ir_entries.push(EntryIr {
                         property: target.name.clone(),
-                        longhand: target.long.key.clone(),
-                        css_properties: target.long.css.clone(),
+                        longhand: target.long.key.to_string(),
+                        css_properties: target.long.css.to_strings(),
                         pseudo: target.pseudo.clone(),
                         order: order_of(&conds),
                         conditions: conds,
@@ -1937,6 +2083,8 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
                 id,
                 SlotRecord {
                     target: target.clone(),
+                    key: key.clone(),
+                    cond_key: cond_name,
                     conditions: cond_list,
                     tree: new_tree,
                 },
@@ -1966,9 +2114,11 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
             }
             Node::Map(entries) => {
                 let flat = flatten_entries(entries, &[], span)?;
-                let keys = unique_cond_keys(&flat, self.opts.config, span)?;
-                for (e, k) in flat.into_iter().zip(keys.into_iter()) {
-                    upsert_cond_vec(out, k, e.names);
+                let keys = unique_cond_keys(&flat, self.opts.config, self.opts.target, span)?;
+                for (e, k_opt) in flat.into_iter().zip(keys.into_iter()) {
+                    if let Some(k) = k_opt {
+                        upsert_cond_vec(out, k, e.names);
+                    }
                 }
             }
             _ => {}
@@ -1999,9 +2149,9 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
             }
             Node::Map(entries) => {
                 let flat = flatten_entries(entries, &[], loc.span)?;
-                let keys = unique_cond_keys(&flat, self.opts.config, loc.span)?;
-                let base_idx = keys.iter().position(|k| k.is_empty());
-                let mine_idx = keys.iter().position(|k| k == name);
+                let keys = unique_cond_keys(&flat, self.opts.config, self.opts.target, loc.span)?;
+                let base_idx = keys.iter().position(|k| k.as_deref() == Some(""));
+                let mine_idx = keys.iter().position(|k| k.as_deref() == Some(name));
                 if name.is_empty() {
                     return match base_idx {
                         Some(bi) => self.single(&flat[bi].value.node, &flat[bi].value, target, list, true, rest, origin),
@@ -2058,11 +2208,15 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
                 if !write {
                     return Ok(Tree::None);
                 }
-                let conds = conditions_of(list, self.opts.config).map_err(|(msg, best)| {
-                    let fix = best.as_ref().and_then(|b| loc.key_span.map(|ks| (ks, b.clone())));
-                    Mistake { code: "CW002", message: msg, span: loc.span, suggestion: best, fix }
-                })?;
-                if !matches_target(&conds, self.opts.target) {
+                let conds = if list.is_empty() {
+                    Vec::new()
+                } else {
+                    conditions_of(list, self.opts.config).map_err(|(msg, best)| {
+                        let fix = best.as_ref().and_then(|b| loc.key_span.map(|ks| (ks, b.clone())));
+                        Mistake { code: "CW002", message: msg, span: loc.span, suggestion: best, fix }
+                    })?
+                };
+                if !conds.is_empty() && !matches_target(&conds, self.opts.target) {
                     return Ok(rest);
                 }
                 let (made, _) = make_atom(target, &conds, v, origin, self.opts.config, &self.extra_keyframes)
@@ -2082,14 +2236,18 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
                 Ok(Tree::Leaf(Leaf { atom: made, value: None }))
             }
             Node::Dynamic { text, sure } => {
-                let conds = conditions_of(list, self.opts.config).map_err(|(msg, best)| Mistake {
-                    code: "CW002",
-                    message: msg,
-                    span: loc.span,
-                    suggestion: best,
-                    fix: None,
-                })?;
-                if !matches_target(&conds, self.opts.target) {
+                let conds = if list.is_empty() {
+                    Vec::new()
+                } else {
+                    conditions_of(list, self.opts.config).map_err(|(msg, best)| Mistake {
+                        code: "CW002",
+                        message: msg,
+                        span: loc.span,
+                        suggestion: best,
+                        fix: None,
+                    })?
+                };
+                if !conds.is_empty() && !matches_target(&conds, self.opts.target) {
                     return Ok(rest);
                 }
                 let (made, _) = make_dynamic_atom(target, &conds, origin).map_err(|e| Mistake {
@@ -2099,7 +2257,7 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
                     suggestion: e.suggestion,
                     fix: None,
                 })?;
-                let DynamicSpec::Allow { mode, ref path } = target.dynamic else {
+                let DynamicSpec::Allow { mode, path } = target.dynamic else {
                     return Ok(Tree::None);
                 };
                 let leaf = if write {
@@ -2162,6 +2320,7 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
                 class_name: plain_cn,
                 parts: Some((cn, style_txt)),
                 hidden: false,
+                native_jsx: None,
             });
             runs.push(body);
             current.clear();
@@ -2186,6 +2345,7 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
                 class_name: None,
                 parts: None,
                 hidden: false,
+                native_jsx: None,
             }
         } else {
             last.unwrap_or_else(Output::empty)
@@ -2201,11 +2361,23 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
         let q_count = out.expression.matches(" ? ").count();
         if self.temps.len() == 1 && uses == 1 && first.guard.is_empty() && q_count <= 1 {
             let swap = |s: &str| s.replace(&first.name, &format!("({})", first.text));
+            let nj = out.native_jsx.map(|n| match n {
+                NativeJsx::StaticRef(s) => NativeJsx::StaticRef(swap(&s)),
+                NativeJsx::StyleExpr(s) => NativeJsx::StyleExpr(swap(&s)),
+                NativeJsx::StateStyle { entry, env, slots } => NativeJsx::StateStyle {
+                    entry: swap(&entry),
+                    env,
+                    slots: slots.map(|sl| swap(&sl)),
+                },
+                NativeJsx::HostId(id) => NativeJsx::HostId(id),
+                NativeJsx::Spread(s) => NativeJsx::Spread(swap(&s)),
+            });
             return Output {
                 expression: swap(&out.expression),
                 class_name: out.class_name,
                 parts: out.parts.map(|(c, s)| (swap(&c), s.map(|st| swap(&st)))),
                 hidden: out.hidden,
+                native_jsx: nj,
             };
         }
         let lines: Vec<String> = self
@@ -2220,8 +2392,10 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
             })
             .collect();
         let hidden = out.parts.as_ref().is_none_or(|(_, s)| s.is_some());
+        let wrapped = format!("(() => {{ {} return {}; }})()", lines.join(" "), out.expression);
         Output {
-            expression: format!("(() => {{ {} return {}; }})()", lines.join(" "), out.expression),
+            native_jsx: out.native_jsx.map(|_| NativeJsx::Spread(wrapped.clone())),
+            expression: wrapped,
             class_name: None,
             parts: None,
             hidden,
@@ -2254,21 +2428,27 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
             }
         }
         let mut call_ir_entries = Vec::new();
-        let emitted = self.emit(&layers, origin, &mut call_ir_entries);
+        let emitted = if self.is_native() {
+            self.emit_native(&layers, origin, &mut call_ir_entries)
+        } else {
+            self.emit(&layers, origin, &mut call_ir_entries)
+        };
         let out = self.hoist(emitted);
 
         self.temps = outer_temps;
         self.guards = outer_guards;
         self.strict = outer_strict;
 
-        if out.expression.contains("__is(") {
-            self.helpers.insert("is");
-        }
-        if out.expression.contains("__dyn(") {
-            self.helpers.insert("dyn");
-        }
-        if out.expression.contains("__merge(") {
-            self.helpers.insert("merge");
+        if !self.is_native() {
+            if out.expression.contains("__is(") {
+                self.helpers.insert("is");
+            }
+            if out.expression.contains("__dyn(") {
+                self.helpers.insert("dyn");
+            }
+            if out.expression.contains("__merge(") {
+                self.helpers.insert("merge");
+            }
         }
 
         if self.opts.emit_ir {
@@ -2304,7 +2484,14 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
             Statement::VariableDeclaration(v) => {
                 for d in &v.declarations {
                     if let Some(init) = &d.init {
-                        self.visit_expr(init, depth + 1);
+                        let is_comp = self.is_native()
+                            && !self.is_host()
+                            && matches!(&d.id, BindingPattern::BindingIdentifier(id) if is_component_name(id.name.as_str()));
+                        if is_comp {
+                            self.visit_component_init(init, depth + 1);
+                        } else {
+                            self.visit_expr(init, depth + 1);
+                        }
                     }
                 }
             }
@@ -2312,24 +2499,59 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
                 Declaration::VariableDeclaration(v) => {
                     for d in &v.declarations {
                         if let Some(init) = &d.init {
-                            self.visit_expr(init, depth + 1);
+                            let is_comp = self.is_native()
+                                && !self.is_host()
+                                && matches!(&d.id, BindingPattern::BindingIdentifier(id) if is_component_name(id.name.as_str()));
+                            if is_comp {
+                                self.visit_component_init(init, depth + 1);
+                            } else {
+                                self.visit_expr(init, depth + 1);
+                            }
                         }
                     }
                 }
-                Declaration::FunctionDeclaration(f) => self.visit_function(f, depth + 1),
+                Declaration::FunctionDeclaration(f) => {
+                    let is_comp = self.is_native()
+                        && !self.is_host()
+                        && f.id.as_ref().is_some_and(|id| is_component_name(id.name.as_str()));
+                    if is_comp {
+                        self.visit_component_function(f, depth + 1);
+                    } else {
+                        self.visit_function(f, depth + 1);
+                    }
+                }
                 Declaration::ClassDeclaration(c) => self.visit_class(c, depth + 1),
                 _ => {}
             },
             Statement::ExportDefaultDeclaration(e) => match &e.declaration {
-                ExportDefaultDeclarationKind::FunctionDeclaration(f) => self.visit_function(f, depth + 1),
+                ExportDefaultDeclarationKind::FunctionDeclaration(f) => {
+                    if self.is_native() && !self.is_host() {
+                        self.visit_component_function(f, depth + 1);
+                    } else {
+                        self.visit_function(f, depth + 1);
+                    }
+                }
                 ExportDefaultDeclarationKind::ClassDeclaration(c) => self.visit_class(c, depth + 1),
                 other => {
                     if let Some(ex) = other.as_expression() {
-                        self.visit_expr(ex, depth + 1);
+                        if self.is_native() && !self.is_host() {
+                            self.visit_component_init(ex, depth + 1);
+                        } else {
+                            self.visit_expr(ex, depth + 1);
+                        }
                     }
                 }
             },
-            Statement::FunctionDeclaration(f) => self.visit_function(f, depth + 1),
+            Statement::FunctionDeclaration(f) => {
+                let is_comp = self.is_native()
+                    && !self.is_host()
+                    && f.id.as_ref().is_some_and(|id| is_component_name(id.name.as_str()));
+                if is_comp {
+                    self.visit_component_function(f, depth + 1);
+                } else {
+                    self.visit_function(f, depth + 1);
+                }
+            }
             Statement::ClassDeclaration(c) => self.visit_class(c, depth + 1),
             Statement::ReturnStatement(r) => {
                 if let Some(a) = &r.argument {
@@ -2616,7 +2838,36 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
                                     }
                                 }
                             }
-                            let text = if let Some(ref cn) = out.class_name {
+                            let text = if let Some(ref nj) = out.native_jsx {
+                                let is_pressable = jsx_tag_is_pressable(&el.opening_element.name);
+                                match nj {
+                                    NativeJsx::HostId(id) => format!("styleId={{{id}}}"),
+                                    NativeJsx::StaticRef(r) => {
+                                        if r == "undefined" {
+                                            String::new()
+                                        } else {
+                                            format!("style={{{r}}}")
+                                        }
+                                    }
+                                    NativeJsx::StyleExpr(e) => format!("style={{{e}}}"),
+                                    NativeJsx::StateStyle { entry, env, slots } => {
+                                        if is_pressable {
+                                            self.native_helpers.insert("resolveStateStyle");
+                                            match slots {
+                                                Some(sl) => format!("style={{(__s) => __cwState({entry}, {env}, __s, {sl})}}"),
+                                                None => format!("style={{(__s) => __cwState({entry}, {env}, __s)}}"),
+                                            }
+                                        } else {
+                                            self.native_helpers.insert("resolveProps");
+                                            match slots {
+                                                Some(sl) => format!("{{...__cwProps({entry}, {env}, {sl})}}"),
+                                                None => format!("{{...__cwProps({entry}, {env})}}"),
+                                            }
+                                        }
+                                    }
+                                    NativeJsx::Spread(e) => format!("{{...{e}}}"),
+                                }
+                            } else if let Some(ref cn) = out.class_name {
                                 if cn.is_empty() {
                                     String::new()
                                 } else {
@@ -2630,7 +2881,7 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
                             } else {
                                 format!("{{...{}}}", out.expression)
                             };
-                            if self.opts.dev && self.opts.source_attributes && (text.starts_with("className=") || text.starts_with("{...")) {
+                            if !self.is_native() && self.opts.dev && self.opts.source_attributes && (text.starts_with("className=") || text.starts_with("{...")) {
                                 let (_, line, _) = self.line_index.locate(spread.span.start as usize);
                                 let rel = relative_display(self.opts.root, self.file_name);
                                 self.dev_source_edits.push(Edit {
@@ -2697,7 +2948,7 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
             }
             if let Some(&kind) = self.apis.get(&decl_id) {
                 if matches!(kind, ApiKind::Style | ApiKind::BaseStyle) {
-                    uncalled.push((span_start, self.scopes.decl(decl_id).name.clone()));
+                    uncalled.push((span_start, self.scopes.decl(decl_id).name.to_string()));
                 }
             }
         }
@@ -2710,6 +2961,1018 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
             );
         }
     }
+
+    // --- Native & Host back-end helpers ---
+
+    #[inline]
+    fn is_native(&self) -> bool {
+        matches!(self.opts.target, "native" | "ios" | "android" | "host")
+    }
+
+    #[inline]
+    fn is_host(&self) -> bool {
+        self.opts.target == "host"
+    }
+
+    fn visit_component_init(&mut self, init: &'a Expression<'a>, depth: usize) {
+        let bare = strip_ts_and_parens(init);
+        match bare {
+            Expression::ArrowFunctionExpression(a) => self.visit_component_arrow(a, depth),
+            Expression::FunctionExpression(f) => self.visit_component_function(f, depth),
+            Expression::CallExpression(c) => {
+                // Support React.memo((...) => ...), forwardRef((...) => ...)
+                let callee_txt = &self.source[(c.callee.span().start as usize).min(self.source.len())..(c.callee.span().end as usize).min(self.source.len())];
+                let is_react_wrap = matches!(
+                    callee_txt.trim(),
+                    "memo" | "React.memo" | "forwardRef" | "React.forwardRef"
+                );
+                if is_react_wrap {
+                    for a in &c.arguments {
+                        if let Some(e) = a.as_expression() {
+                            self.visit_component_init(e, depth + 1);
+                        }
+                    }
+                } else {
+                    self.visit_expr(init, depth);
+                }
+            }
+            _ => self.visit_expr(init, depth),
+        }
+    }
+
+    fn visit_component_function(&mut self, f: &'a Function<'a>, depth: usize) {
+        if depth > MAX_AST_DEPTH {
+            return;
+        }
+        let prev_in = self.in_component;
+        let prev_deps = self.component_deps;
+        let prev_needs = self.component_needs_env;
+        self.in_component = true;
+        self.component_deps = 0;
+        self.component_needs_env = false;
+
+        self.visit_function(f, depth);
+
+        if self.component_needs_env && self.component_deps != 0 {
+            if let Some(body) = &f.body {
+                let open_pos = (body.span.start as usize).saturating_add(1).min(self.source.len());
+                self.native_helpers.insert("useEnv");
+                self.edits.push(Edit {
+                    start: open_pos,
+                    end: open_pos,
+                    text: format!(" const __cwEnv = __cwSub({});", self.component_deps),
+                });
+            }
+        }
+
+        self.in_component = prev_in;
+        self.component_deps = prev_deps;
+        self.component_needs_env = prev_needs;
+    }
+
+    fn visit_component_arrow(&mut self, a: &'a ArrowFunctionExpression<'a>, depth: usize) {
+        if depth > MAX_AST_DEPTH {
+            return;
+        }
+        let prev_in = self.in_component;
+        let prev_deps = self.component_deps;
+        let prev_needs = self.component_needs_env;
+        self.in_component = true;
+        self.component_deps = 0;
+        self.component_needs_env = false;
+
+        for p in &a.params.items {
+            if let Some(init) = &p.initializer {
+                self.visit_expr(init, depth + 1);
+            }
+        }
+        let body_span = match &a.body {
+            ArrowFunctionBody::FunctionBody(b) => {
+                self.visit_stmts(&b.statements, depth + 1);
+                b.span
+            }
+            other => {
+                if let Some(e) = other.as_expression() {
+                    self.visit_expr(e, depth + 1);
+                    e.span()
+                } else {
+                    a.span
+                }
+            }
+        };
+
+        if self.component_needs_env && self.component_deps != 0 {
+            let start = (body_span.start as usize).min(self.source.len());
+            let end = (body_span.end as usize).min(self.source.len());
+            self.native_helpers.insert("useEnv");
+            if self.source.as_bytes().get(start) == Some(&b'{') {
+                self.edits.push(Edit {
+                    start: start + 1,
+                    end: start + 1,
+                    text: format!(" const __cwEnv = __cwSub({});", self.component_deps),
+                });
+            } else {
+                self.edits.push(Edit {
+                    start,
+                    end: start,
+                    text: format!("{{ const __cwEnv = __cwSub({}); return (", self.component_deps),
+                });
+                self.edits.push(Edit {
+                    start: end,
+                    end,
+                    text: "); }".to_string(),
+                });
+            }
+        }
+
+        self.in_component = prev_in;
+        self.component_deps = prev_deps;
+        self.component_needs_env = prev_needs;
+    }
+
+    fn register_native_entry(&mut self, mut entry: NativeTableEntry) -> (usize, String, u32, bool) {
+        entry.id = String::new();
+        let mut sig = String::new();
+        write_native_entry_json(&mut sig, &entry);
+        let deps = entry.deps;
+        let pure_static = is_pure_static_entry(&entry);
+        if let Some(&idx) = self.native_dedup.get(&sig) {
+            return (idx, self.native_tables[idx].id.clone(), deps, pure_static);
+        }
+        let idx = self.native_tables.len();
+        let id = format!("t{idx}");
+        entry.id = id.clone();
+        self.native_dedup.insert(sig, idx);
+        self.native_tables.push(entry);
+        (idx, id, deps, pure_static)
+    }
+
+    fn group_native(
+        &mut self,
+        layers: &[Layer],
+        origin: Origin,
+    ) -> (Vec<NativeTree>, Vec<EntryIr>) {
+        let mut slots: Vec<(String, NativeSlotRecord)> = Vec::new();
+        let mut ir_entries: Vec<EntryIr> = Vec::new();
+        let mut active_meta: HashMap<String, ActiveEntryMeta> = HashMap::new();
+
+        for (layer_idx, layer) in layers.iter().enumerate() {
+            match layer {
+                Layer::Names(_) | Layer::Other(_) => {}
+                Layer::Object { entries, span: layer_span } => {
+                    let mut all: Vec<(Target, Located)> = Vec::new();
+                    for (prop_name, loc) in entries {
+                        match expand_writes(prop_name, loc) {
+                            Ok(list) => all.extend(list),
+                            Err(m) => self.report_mistake(m),
+                        }
+                    }
+                    all.sort_by_key(|(t, _)| t.level);
+                    for (target, value) in all {
+                        if let Err(m) = self.write_slot_native(
+                            &target,
+                            &value,
+                            origin,
+                            layer_idx,
+                            &mut slots,
+                            &mut ir_entries,
+                            &mut active_meta,
+                        ) {
+                            self.report_mistake(m);
+                        }
+                    }
+                    let has_phys_side = slots
+                        .iter()
+                        .any(|(_, s)| s.target.long.key.as_ref() == "left" || s.target.long.key.as_ref() == "right");
+                    if has_phys_side {
+                        let active_keys: Vec<&str> = slots
+                            .iter()
+                            .filter(|(_, s)| native_tree_has_atoms(&s.tree))
+                            .map(|(_, s)| s.key.as_str())
+                            .collect();
+                        if let Err(e) = check_sides(active_keys) {
+                            self.report_mistake(Mistake {
+                                code: e.code,
+                                message: e.message,
+                                span: *layer_span,
+                                suggestion: e.suggestion,
+                                fix: None,
+                            });
+                        }
+                    }
+                }
+            }
+        }
+
+        let trees: Vec<NativeTree> = slots.into_iter().map(|(_, s)| s.tree).collect();
+        (trees, ir_entries)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn write_slot_native(
+        &mut self,
+        target: &Target,
+        value: &Located,
+        origin: Origin,
+        layer_idx: usize,
+        slots: &mut Vec<(String, NativeSlotRecord)>,
+        ir_entries: &mut Vec<EntryIr>,
+        active_meta: &mut HashMap<String, ActiveEntryMeta>,
+    ) -> Result<(), Mistake> {
+        let key = target.key();
+        let mut cond_map: Vec<(String, Vec<String>)> = vec![(String::new(), Vec::new())];
+        self.collect_conditions(&value.node, value.span, &mut cond_map)?;
+        for (_, slot) in slots.iter() {
+            if slot.key == key {
+                upsert_cond_vec(&mut cond_map, slot.cond_key.clone(), slot.conditions.clone());
+            }
+        }
+
+        let mut next: Vec<(String, NativeSlotRecord)> = Vec::with_capacity(cond_map.len());
+        for (cond_name, cond_list) in cond_map {
+            let id = format!("{key}|{cond_name}");
+            let rest = slots
+                .iter()
+                .find(|(sid, _)| sid == &id)
+                .map(|(_, s)| s.tree.clone())
+                .unwrap_or(NativeTree::None);
+            let new_tree = self.place_native(
+                &value.node,
+                value,
+                target,
+                &cond_name,
+                &cond_list,
+                rest.clone(),
+                origin,
+            )?;
+
+            if self.opts.emit_ir && !native_same(&new_tree, &rest) {
+                let conds = conditions_of(&cond_list, self.opts.config).unwrap_or_default();
+                let reason_is_reset = matches!(new_tree, NativeTree::None);
+                if let Some(prev) = active_meta.get(&id) {
+                    let reason = if reason_is_reset {
+                        "base-reset"
+                    } else if prev.layer == layer_idx {
+                        "more-specific"
+                    } else {
+                        "later-argument"
+                    };
+                    if let Some(prev_entry) = ir_entries.get_mut(prev.entry_idx) {
+                        prev_entry.overridden_by = Some(OverrideIr {
+                            reason,
+                            property: target.name.clone(),
+                            layer: layer_idx,
+                            span: self.span_loc(value.span),
+                        });
+                    }
+                }
+                if let Some(val_ir) = native_tree_to_value_ir(&new_tree) {
+                    let idx = ir_entries.len();
+                    ir_entries.push(EntryIr {
+                        property: target.name.clone(),
+                        longhand: target.long.key.to_string(),
+                        css_properties: target.long.css.to_strings(),
+                        pseudo: target.pseudo.clone(),
+                        order: order_of(&conds),
+                        conditions: conds,
+                        origin,
+                        level: target.level,
+                        layer: layer_idx,
+                        value: val_ir,
+                        span: self.span_loc(value.span),
+                        overridden_by: None,
+                    });
+                    active_meta.insert(id.clone(), ActiveEntryMeta { entry_idx: idx, layer: layer_idx });
+                } else {
+                    active_meta.remove(&id);
+                }
+            }
+
+            next.push((
+                id,
+                NativeSlotRecord {
+                    target: target.clone(),
+                    key: key.clone(),
+                    cond_key: cond_name,
+                    conditions: cond_list,
+                    tree: new_tree,
+                },
+            ));
+        }
+
+        for (id, slot) in next {
+            if let Some(existing) = slots.iter_mut().find(|(sid, _)| sid == &id) {
+                existing.1 = slot;
+            } else {
+                slots.push((id, slot));
+            }
+        }
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn place_native(
+        &self,
+        node: &Node,
+        loc: &Located,
+        target: &Target,
+        name: &str,
+        list: &[String],
+        rest: NativeTree,
+        origin: Origin,
+    ) -> Result<NativeTree, Mistake> {
+        match node {
+            Node::Nothing => Ok(rest),
+            Node::Value(_) | Node::Dynamic { .. } => {
+                self.single_native(node, loc, target, list, name.is_empty(), rest, origin)
+            }
+            Node::If { test, yes, no } => {
+                let y = self.place_native(yes, loc, target, name, list, rest.clone(), origin)?;
+                let n = self.place_native(no, loc, target, name, list, rest, origin)?;
+                Ok(native_branch(test.clone(), y, n))
+            }
+            Node::Map(entries) => {
+                let flat = flatten_entries(entries, &[], loc.span)?;
+                let keys = unique_cond_keys(&flat, self.opts.config, self.opts.target, loc.span)?;
+                let base_idx = keys.iter().position(|k| k.as_deref() == Some(""));
+                let mine_idx = keys.iter().position(|k| k.as_deref() == Some(name));
+                if name.is_empty() {
+                    return match base_idx {
+                        Some(bi) => self.single_native(&flat[bi].value.node, &flat[bi].value, target, list, true, rest, origin),
+                        None => Ok(rest),
+                    };
+                }
+                let under = match base_idx {
+                    Some(bi) => self.single_native(&flat[bi].value.node, &flat[bi].value, target, &[], false, rest, origin)?,
+                    None => rest,
+                };
+                match mine_idx {
+                    Some(mi) => self.single_native(&flat[mi].value.node, &flat[mi].value, target, list, true, under, origin),
+                    None => Ok(under),
+                }
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn single_native(
+        &self,
+        node: &Node,
+        loc: &Located,
+        target: &Target,
+        list: &[String],
+        write: bool,
+        rest: NativeTree,
+        origin: Origin,
+    ) -> Result<NativeTree, Mistake> {
+        match node {
+            Node::Nothing => Ok(rest),
+            Node::Map(_) => Err(Mistake {
+                code: "CW010",
+                message: "Put the choice inside each condition: { hover: on ? a : b }.".to_string(),
+                span: loc.span,
+                suggestion: None,
+                fix: None,
+            }),
+            Node::If { test, yes, no } => {
+                let y = self.single_native(yes, loc, target, list, write, rest.clone(), origin)?;
+                let n = self.single_native(no, loc, target, list, write, rest, origin)?;
+                Ok(native_branch(test.clone(), y, n))
+            }
+            Node::Value(v) => {
+                if *v == StyleVal::BoolTrue && target.name != "truncate" && target.name != "container" {
+                    return Err(Mistake {
+                        code: "CW008",
+                        message: format!("{}: true is not a value.", target.name),
+                        span: loc.span,
+                        suggestion: None,
+                        fix: None,
+                    });
+                }
+                if !write {
+                    return Ok(NativeTree::None);
+                }
+                let conds = if list.is_empty() {
+                    Vec::new()
+                } else {
+                    conditions_of(list, self.opts.config).map_err(|(msg, best)| {
+                        let fix = best.as_ref().and_then(|b| loc.key_span.map(|ks| (ks, b.clone())));
+                        Mistake { code: "CW002", message: msg, span: loc.span, suggestion: best, fix }
+                    })?
+                };
+                if !conds.is_empty() && !matches_target(&conds, self.opts.target) {
+                    return Ok(rest);
+                }
+                let made = make_native_atom(target, &conds, v, origin, self.opts.config, self.opts.target)
+                    .map_err(|e| {
+                        let fix = e.suggestion.as_ref().and_then(|s| {
+                            loc.val_span.map(|vs| {
+                                let replacement = if e.code == "CW004" && s.bytes().all(|b| b.is_ascii_digit() || b == b'.' || b == b'-') {
+                                    s.clone()
+                                } else {
+                                    json::quote(s)
+                                };
+                                (vs, replacement)
+                            })
+                        });
+                        Mistake { code: e.code, message: e.message, span: loc.span, suggestion: e.suggestion, fix }
+                    })?;
+                Ok(NativeTree::Leaf(made))
+            }
+            Node::Dynamic { text, sure } => {
+                let conds = if list.is_empty() {
+                    Vec::new()
+                } else {
+                    conditions_of(list, self.opts.config).map_err(|(msg, best)| Mistake {
+                        code: "CW002",
+                        message: msg,
+                        span: loc.span,
+                        suggestion: best,
+                        fix: None,
+                    })?
+                };
+                if !conds.is_empty() && !matches_target(&conds, self.opts.target) {
+                    return Ok(rest);
+                }
+                let made = make_native_dynamic_atom(target, &conds, text, *sure, origin, self.opts.target)
+                    .map_err(|e| Mistake {
+                        code: e.code,
+                        message: e.message,
+                        span: loc.span,
+                        suggestion: e.suggestion,
+                        fix: None,
+                    })?;
+                let leaf = if write {
+                    NativeTree::Leaf(made)
+                } else {
+                    NativeTree::None
+                };
+                if *sure {
+                    return Ok(leaf);
+                }
+                let test_txt = format!("({text} !== undefined && {text} !== null && {text} !== false && {text} !== \"\")");
+                Ok(native_branch(Test { text: test_txt, pure: true }, leaf, rest))
+            }
+        }
+    }
+
+    /// Recursively turns a slice of `NativeTree`s into a list of runtime entry-descriptor expressions
+    /// (`__cw.t0`, `[__cw.t1, [slotExpr]]`, `(test ? partA : partB)`) and returns the union `deps`.
+    fn native_parts_from_trees(
+        &mut self,
+        trees: &[NativeTree],
+        origin: Origin,
+    ) -> (Vec<String>, Option<(usize, String, Option<String>)>, u32) {
+        let mut const_atoms: Vec<NativeAtom> = Vec::new();
+        let mut groups: Vec<(Test, Vec<NativeTree>, Vec<NativeTree>)> = Vec::new();
+
+        for tree in trees {
+            match tree {
+                NativeTree::None => {}
+                NativeTree::Leaf(a) => const_atoms.push(a.clone()),
+                NativeTree::Branch { test, yes, no } => {
+                    if let Some(g) = groups.iter_mut().find(|(t, _, _)| t.text == test.text) {
+                        g.1.push((**yes).clone());
+                        g.2.push((**no).clone());
+                    } else {
+                        groups.push((test.clone(), vec![(**yes).clone()], vec![(**no).clone()]));
+                    }
+                }
+            }
+        }
+
+        let mut parts: Vec<String> = Vec::new();
+        let mut single: Option<(usize, String, Option<String>)> = None;
+        let mut total_deps = 0u32;
+
+        if !const_atoms.is_empty() {
+            let entry = build_native_entry(String::new(), origin, &const_atoms);
+            let slot_exprs: Vec<String> = entry.slots.iter().map(|s| s.spec.expr.clone()).collect();
+            let slots_arr = if slot_exprs.is_empty() {
+                None
+            } else {
+                Some(format!("[{}]", slot_exprs.join(", ")))
+            };
+            let (idx, id, deps, _pure) = self.register_native_entry(entry);
+            total_deps |= deps;
+            let part_expr = match &slots_arr {
+                Some(sl) => format!("[__cw.{id}, {sl}]"),
+                None => format!("__cw.{id}"),
+            };
+            parts.push(part_expr);
+            if groups.is_empty() {
+                single = Some((idx, id, slots_arr));
+            }
+        }
+
+        for (test, yes_trees, no_trees) in groups {
+            let (y_parts, _, y_deps) = self.native_parts_from_trees(&yes_trees, origin);
+            let (n_parts, _, n_deps) = self.native_parts_from_trees(&no_trees, origin);
+            total_deps |= y_deps | n_deps;
+            let y_expr = match y_parts.len() {
+                0 => "null".to_string(),
+                1 => y_parts[0].clone(),
+                _ => {
+                    self.native_helpers.insert("mergeEntries");
+                    format!("__cwMergeEntries({})", y_parts.join(", "))
+                }
+            };
+            let n_expr = match n_parts.len() {
+                0 => "null".to_string(),
+                1 => n_parts[0].clone(),
+                _ => {
+                    self.native_helpers.insert("mergeEntries");
+                    format!("__cwMergeEntries({})", n_parts.join(", "))
+                }
+            };
+            if y_expr == n_expr {
+                if y_expr != "null" {
+                    parts.push(y_expr);
+                }
+            } else {
+                parts.push(format!("({} ? {y_expr} : {n_expr})", test.text));
+            }
+        }
+
+        (parts, single, total_deps)
+    }
+
+    fn emit_native(&mut self, layers: &[Layer], origin: Origin, call_ir_entries: &mut Vec<EntryIr>) -> Output {
+        let mut runs: Vec<String> = Vec::new();
+        let mut current: Vec<Layer> = Vec::new();
+        let mut single_info: Option<(usize, String, Option<String>)> = None;
+        let mut total_deps = 0u32;
+        let mut has_other = false;
+
+        let mut flush = |this: &mut Self,
+                         current: &mut Vec<Layer>,
+                         runs: &mut Vec<String>,
+                         single_info: &mut Option<(usize, String, Option<String>)>,
+                         total_deps: &mut u32| {
+            if current.is_empty() {
+                return;
+            }
+            let (trees, entries) = this.group_native(current, origin);
+            call_ir_entries.extend(entries);
+            let (parts, single, deps) = this.native_parts_from_trees(&trees, origin);
+            *total_deps |= deps;
+            if runs.is_empty() && parts.len() == 1 {
+                *single_info = single;
+            } else {
+                *single_info = None;
+            }
+            runs.extend(parts);
+            current.clear();
+        };
+
+        for layer in layers {
+            if let Layer::Other(t) = layer {
+                flush(self, &mut current, &mut runs, &mut single_info, &mut total_deps);
+                has_other = true;
+                single_info = None;
+                runs.push(t.clone());
+            } else {
+                current.push(layer.clone());
+            }
+        }
+        flush(self, &mut current, &mut runs, &mut single_info, &mut total_deps);
+
+        if runs.is_empty() {
+            return Output::empty_native();
+        }
+
+        // Single frozen entry fast path (zero hooks for static, single styleId for host, zero spread for RN!)
+        if runs.len() == 1 && !has_other {
+            if let Some((idx, id, slots_arr)) = single_info {
+                let entry = &self.native_tables[idx];
+                if self.is_host() && slots_arr.is_none() {
+                    let table_id = ((idx + 1).min(65_535)) as u16;
+                    return Output {
+                        expression: format!("({{ styleId: {table_id} }})"),
+                        class_name: None,
+                        parts: None,
+                        hidden: false,
+                        native_jsx: Some(NativeJsx::HostId(table_id)),
+                    };
+                }
+                if is_pure_static_entry(entry) {
+                    return Output {
+                        expression: format!("__cw.{id}.p"),
+                        class_name: None,
+                        parts: None,
+                        hidden: false,
+                        native_jsx: Some(NativeJsx::StaticRef(format!("__cw.{id}.s"))),
+                    };
+                }
+                let env_expr = if self.in_component && entry.deps != 0 && !self.is_host() {
+                    self.component_deps |= entry.deps;
+                    self.component_needs_env = true;
+                    "__cwEnv".to_string()
+                } else {
+                    "null".to_string()
+                };
+                if self.is_host() {
+                    self.native_helpers.insert("hostStyle");
+                    let table_id = ((idx + 1).min(65_535)) as u16;
+                    let expr = match &slots_arr {
+                        Some(sl) => format!("__cwHostStyle(__cwHost, {table_id}, __cw.{id}, {sl})"),
+                        None => format!("({{ styleId: {table_id} }})"),
+                    };
+                    return Output {
+                        expression: expr.clone(),
+                        class_name: None,
+                        parts: None,
+                        hidden: false,
+                        native_jsx: Some(NativeJsx::Spread(expr)),
+                    };
+                }
+                let has_extra = !entry.extra_props.is_empty() || !entry.motion.is_empty();
+                let has_state = (entry.deps & DEP_STATE) != 0;
+                self.native_helpers.insert("resolveProps");
+                let props_expr = match &slots_arr {
+                    Some(sl) => format!("__cwProps(__cw.{id}, {env_expr}, {sl})"),
+                    None => format!("__cwProps(__cw.{id}, {env_expr})"),
+                };
+                if !has_extra && !has_state {
+                    self.native_helpers.insert("resolveStyle");
+                    let style_expr = match &slots_arr {
+                        Some(sl) => format!("__cwStyle(__cw.{id}, {env_expr}, {sl})"),
+                        None => format!("__cwStyle(__cw.{id}, {env_expr})"),
+                    };
+                    return Output {
+                        expression: props_expr,
+                        class_name: None,
+                        parts: None,
+                        hidden: false,
+                        native_jsx: Some(NativeJsx::StyleExpr(style_expr)),
+                    };
+                }
+                if !has_extra && has_state {
+                    return Output {
+                        expression: props_expr,
+                        class_name: None,
+                        parts: None,
+                        hidden: false,
+                        native_jsx: Some(NativeJsx::StateStyle {
+                            entry: format!("__cw.{id}"),
+                            env: env_expr,
+                            slots: slots_arr,
+                        }),
+                    };
+                }
+                return Output {
+                    expression: props_expr.clone(),
+                    class_name: None,
+                    parts: None,
+                    hidden: false,
+                    native_jsx: Some(NativeJsx::Spread(props_expr)),
+                };
+            }
+        }
+
+        // Multi-part / conditional / runtime merge path
+        let opaque_deps = if has_other {
+            DEP_THEME | DEP_SCHEME | DEP_SIZE | DEP_ORIENTATION | DEP_TEXT_SIZE | DEP_RTL | DEP_REDUCED | DEP_CONTRAST | DEP_TOUCH
+        } else {
+            0
+        };
+        let eff_deps = total_deps | opaque_deps;
+        let env_expr = if self.in_component && eff_deps != 0 && !self.is_host() {
+            self.component_deps |= eff_deps;
+            self.component_needs_env = true;
+            "__cwEnv"
+        } else {
+            "null"
+        };
+        self.native_helpers.insert("mergeNative");
+        let expr = format!("__cwMerge({env_expr}, {})", runs.join(", "));
+        Output {
+            expression: expr.clone(),
+            class_name: None,
+            parts: None,
+            hidden: false,
+            native_jsx: Some(NativeJsx::Spread(expr)),
+        }
+    }
+
+    fn compile_native_static_expr(
+        &mut self,
+        expr: &'a Expression<'a>,
+        origin: Origin,
+        ir_entries: &mut Vec<EntryIr>,
+    ) -> Option<String> {
+        let layers = match self.layers_of(expr, origin) {
+            Ok(l) => l,
+            Err(EvalErr::Mistake(m)) => {
+                self.report_mistake(m);
+                return None;
+            }
+            Err(EvalErr::Unknown) => return None,
+        };
+        let (trees, entries) = self.group_native(&layers, origin);
+        ir_entries.extend(entries);
+        let (parts, _, _) = self.native_parts_from_trees(&trees, origin);
+        match parts.len() {
+            0 => None,
+            1 => Some(parts[0].clone()),
+            _ => {
+                self.native_helpers.insert("mergeEntries");
+                Some(format!("__cwMergeEntries({})", parts.join(", ")))
+            }
+        }
+    }
+
+    fn compile_native_variants_call(&mut self, call: &'a CallExpression<'a>) -> Output {
+        self.mark_callee_called(&call.callee);
+        if call.arguments.len() != 1 {
+            self.report("CW022", "variants() takes one configuration object.".to_string(), call.span);
+            return Output::empty_native();
+        }
+        let Some(arg_expr) = call.arguments[0].as_expression() else {
+            self.report("CW022", "variants() argument cannot be a spread.".to_string(), call.arguments[0].span());
+            return Output::empty_native();
+        };
+        let bare = strip_ts_and_parens(arg_expr);
+        let Expression::ObjectExpression(obj) = bare else {
+            self.report("CW022", "variants() takes an object literal known when the app is built.".to_string(), arg_expr.span());
+            return Output::empty_native();
+        };
+
+        let mut slots: Option<Vec<String>> = None;
+        let mut base_expr: Option<&'a Expression<'a>> = None;
+        let mut default_map: BTreeMap<String, String> = BTreeMap::new();
+        let mut when_expr: Option<&'a Expression<'a>> = None;
+        let mut variant_axes: Vec<(String, &'a ObjectExpression<'a>)> = Vec::new();
+
+        for p in &obj.properties {
+            let ObjectPropertyKind::ObjectProperty(prop) = p else {
+                self.report("CW022", "variants() does not allow spreads at the top level.".to_string(), p.span());
+                continue;
+            };
+            let Some(key) = static_prop_name(&prop.key) else {
+                self.report("CW022", "variants() keys must be known when the app is built.".to_string(), prop.key.span());
+                continue;
+            };
+            match key.as_str() {
+                "slots" => {
+                    if let Expression::ArrayExpression(arr) = strip_ts_and_parens(&prop.value) {
+                        let mut s_list = Vec::new();
+                        for el in &arr.elements {
+                            if let Some(e) = el.as_expression() {
+                                if let Some(Known::Str(sn)) = evaluate(e, self.scopes, self.opts.externals, &mut self.deps, &self.const_overrides, 0) {
+                                    s_list.push(sn);
+                                }
+                            }
+                        }
+                        slots = Some(s_list);
+                    }
+                }
+                "base" => base_expr = Some(&prop.value),
+                "default" => {
+                    if let Some(Known::Obj(entries)) = evaluate(&prop.value, self.scopes, self.opts.externals, &mut self.deps, &self.const_overrides, 0) {
+                        for (k, v) in entries {
+                            if let Some(s) = v.to_js_string() {
+                                default_map.insert(k, s);
+                            }
+                        }
+                    }
+                }
+                "when" => when_expr = Some(&prop.value),
+                other => {
+                    if let Expression::ObjectExpression(axis_obj) = strip_ts_and_parens(&prop.value) {
+                        variant_axes.push((other.to_string(), axis_obj));
+                    }
+                }
+            }
+        }
+
+        let mut call_ir_entries = Vec::new();
+        self.native_helpers.insert("mergeNative");
+
+        if let Some(slot_names) = slots {
+            let mut slot_base: BTreeMap<String, String> = BTreeMap::new();
+            if let Some(be) = base_expr {
+                if let Expression::ObjectExpression(bobj) = strip_ts_and_parens(be) {
+                    for p in &bobj.properties {
+                        if let ObjectPropertyKind::ObjectProperty(prop) = p {
+                            if let Some(sname) = static_prop_name(&prop.key) {
+                                if let Some(eref) = self.compile_native_static_expr(&prop.value, Origin::App, &mut call_ir_entries) {
+                                    slot_base.insert(sname, eref);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            let mut axis_maps: Vec<(String, BTreeMap<String, BTreeMap<String, String>>)> = Vec::new();
+            for (axis_name, axis_obj) in &variant_axes {
+                let mut opt_map: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+                for p in &axis_obj.properties {
+                    if let ObjectPropertyKind::ObjectProperty(prop) = p {
+                        if let Some(opt_name) = static_prop_name(&prop.key) {
+                            let mut per_slot = BTreeMap::new();
+                            if let Expression::ObjectExpression(sobj) = strip_ts_and_parens(&prop.value) {
+                                for sp in &sobj.properties {
+                                    if let ObjectPropertyKind::ObjectProperty(sprop) = sp {
+                                        if let Some(sname) = static_prop_name(&sprop.key) {
+                                            if let Some(eref) = self.compile_native_static_expr(&sprop.value, Origin::App, &mut call_ir_entries) {
+                                                per_slot.insert(sname, eref);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            opt_map.insert(opt_name, per_slot);
+                        }
+                    }
+                }
+                axis_maps.push((axis_name.clone(), opt_map));
+            }
+            let mut when_rules: Vec<(Vec<(String, String)>, BTreeMap<String, String>)> = Vec::new();
+            if let Some(we) = when_expr {
+                if let Expression::ArrayExpression(arr) = strip_ts_and_parens(we) {
+                    for el in &arr.elements {
+                        if let Some(Expression::ObjectExpression(wobj)) = el.as_expression().map(strip_ts_and_parens) {
+                            let mut conds = Vec::new();
+                            let mut per_slot = BTreeMap::new();
+                            for wp in &wobj.properties {
+                                if let ObjectPropertyKind::ObjectProperty(wprop) = wp {
+                                    if let Some(wk) = static_prop_name(&wprop.key) {
+                                        if wk == "style" {
+                                            if let Expression::ObjectExpression(sobj) = strip_ts_and_parens(&wprop.value) {
+                                                for sp in &sobj.properties {
+                                                    if let ObjectPropertyKind::ObjectProperty(sprop) = sp {
+                                                        if let Some(sname) = static_prop_name(&sprop.key) {
+                                                            if let Some(eref) = self.compile_native_static_expr(&sprop.value, Origin::App, &mut call_ir_entries) {
+                                                                per_slot.insert(sname, eref);
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        } else if let Some(v) = evaluate(&wprop.value, self.scopes, self.opts.externals, &mut self.deps, &self.const_overrides, 0)
+                                            .and_then(|k| k.to_js_string())
+                                        {
+                                            conds.push((wk, v));
+                                        }
+                                    }
+                                }
+                            }
+                            when_rules.push((conds, per_slot));
+                        }
+                    }
+                }
+            }
+            if self.opts.emit_ir {
+                self.calls_ir.push(CallIr {
+                    kind: "variants",
+                    origin: Origin::App,
+                    span: self.span_loc(call.span),
+                    entries: call_ir_entries,
+                });
+            }
+            let mut slot_fields = Vec::new();
+            for sname in &slot_names {
+                let mut args = Vec::new();
+                if let Some(b) = slot_base.get(sname) {
+                    args.push(b.clone());
+                }
+                for (axis_name, opt_map) in &axis_maps {
+                    let mut entries = Vec::new();
+                    for (opt_k, per_slot) in opt_map {
+                        if let Some(eref) = per_slot.get(sname) {
+                            entries.push(format!("{}: {eref}", json::quote(opt_k)));
+                        }
+                    }
+                    if !entries.is_empty() {
+                        let key_expr = variant_lookup_expr(axis_name, default_map.get(axis_name));
+                        args.push(format!("({{ {} }})[{key_expr}]", entries.join(", ")));
+                    }
+                }
+                for (conds, per_slot) in &when_rules {
+                    if let Some(eref) = per_slot.get(sname) {
+                        if !conds.is_empty() {
+                            let test = conds
+                                .iter()
+                                .map(|(k, v)| format!("({} === {})", variant_lookup_expr(k, default_map.get(k)), json::quote(v)))
+                                .collect::<Vec<_>>()
+                                .join(" && ");
+                            args.push(format!("({test} && {eref})"));
+                        }
+                    }
+                }
+                let body = if args.is_empty() {
+                    "({ style: undefined })".to_string()
+                } else {
+                    format!("__cwMerge(null, {})", args.join(", "))
+                };
+                slot_fields.push(format!("{}: {body}", json::quote(sname)));
+            }
+            let expr = format!("((__o = {{}}) => ({{ {} }}))", slot_fields.join(", "));
+            return Output { expression: expr, class_name: None, parts: None, hidden: false, native_jsx: None };
+        }
+
+        let mut args: Vec<String> = Vec::new();
+        if let Some(be) = base_expr {
+            if let Some(eref) = self.compile_native_static_expr(be, Origin::App, &mut call_ir_entries) {
+                args.push(eref);
+            }
+        }
+        for (axis_name, axis_obj) in &variant_axes {
+            let mut entries = Vec::new();
+            for p in &axis_obj.properties {
+                if let ObjectPropertyKind::ObjectProperty(prop) = p {
+                    if let Some(opt_name) = static_prop_name(&prop.key) {
+                        if let Some(eref) = self.compile_native_static_expr(&prop.value, Origin::App, &mut call_ir_entries) {
+                            entries.push(format!("{}: {eref}", json::quote(&opt_name)));
+                        }
+                    }
+                }
+            }
+            if !entries.is_empty() {
+                let key_expr = variant_lookup_expr(axis_name, default_map.get(axis_name));
+                args.push(format!("({{ {} }})[{key_expr}]", entries.join(", ")));
+            }
+        }
+        if let Some(we) = when_expr {
+            if let Expression::ArrayExpression(arr) = strip_ts_and_parens(we) {
+                for el in &arr.elements {
+                    if let Some(Expression::ObjectExpression(wobj)) = el.as_expression().map(strip_ts_and_parens) {
+                        let mut conds = Vec::new();
+                        let mut eref: Option<String> = None;
+                        for wp in &wobj.properties {
+                            if let ObjectPropertyKind::ObjectProperty(wprop) = wp {
+                                if let Some(wk) = static_prop_name(&wprop.key) {
+                                    if wk == "style" {
+                                        eref = self.compile_native_static_expr(&wprop.value, Origin::App, &mut call_ir_entries);
+                                    } else if let Some(v) = evaluate(&wprop.value, self.scopes, self.opts.externals, &mut self.deps, &self.const_overrides, 0)
+                                        .and_then(|k| k.to_js_string())
+                                    {
+                                        conds.push((wk, v));
+                                    }
+                                }
+                            }
+                        }
+                        if let Some(er) = eref {
+                            if !conds.is_empty() {
+                                let test = conds
+                                    .iter()
+                                    .map(|(k, v)| format!("({} === {})", variant_lookup_expr(k, default_map.get(k)), json::quote(v)))
+                                    .collect::<Vec<_>>()
+                                    .join(" && ");
+                                args.push(format!("({test} && {er})"));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if self.opts.emit_ir {
+            self.calls_ir.push(CallIr {
+                kind: "variants",
+                origin: Origin::App,
+                span: self.span_loc(call.span),
+                entries: call_ir_entries,
+            });
+        }
+        let expr = if args.is_empty() {
+            "((__o = {}) => ({ style: undefined }))".to_string()
+        } else {
+            format!("((__o = {{}}) => __cwMerge(null, {}))", args.join(", "))
+        };
+        Output { expression: expr, class_name: None, parts: None, hidden: false, native_jsx: None }
+    }
+}
+
+fn is_component_name(name: &str) -> bool {
+    name.bytes().next().is_some_and(|b| b.is_ascii_uppercase())
+}
+
+fn jsx_tag_is_pressable(name: &JSXElementName<'_>) -> bool {
+    match name {
+        JSXElementName::Identifier(id) => id.name.as_str() == "Pressable" || id.name.as_str().ends_with("Pressable"),
+        JSXElementName::IdentifierReference(id) => id.name.as_str() == "Pressable" || id.name.as_str().ends_with("Pressable"),
+        JSXElementName::MemberExpression(m) => m.property.name.as_str() == "Pressable" || m.property.name.as_str().ends_with("Pressable"),
+        _ => false,
+    }
+}
+
+fn base64_encode(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
+    let mut i = 0;
+    while i < input.len() {
+        let b0 = input[i] as u32;
+        let b1 = if i + 1 < input.len() { input[i + 1] as u32 } else { 0 };
+        let b2 = if i + 2 < input.len() { input[i + 2] as u32 } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((n >> 18) & 63) as usize] as char);
+        out.push(TABLE[((n >> 12) & 63) as usize] as char);
+        out.push(if i + 1 < input.len() { TABLE[((n >> 6) & 63) as usize] as char } else { '=' });
+        out.push(if i + 2 < input.len() { TABLE[(n & 63) as usize] as char } else { '=' });
+        i += 3;
+    }
+    out
 }
 
 fn is_valid_keyframe_stop(stop: &str) -> bool {
@@ -2882,15 +4145,36 @@ fn flatten_entries(entries: &[(String, Located)], inside: &[String], span: Span)
     Ok(out)
 }
 
-fn unique_cond_keys(entries: &[FlatEntry], config: &Config, span: Span) -> Result<Vec<String>, Mistake> {
-    let mut keys = Vec::with_capacity(entries.len());
+fn unique_cond_keys(entries: &[FlatEntry], config: &Config, target: &str, span: Span) -> Result<Vec<Option<String>>, Mistake> {
+    let mut keys: Vec<Option<String>> = Vec::with_capacity(entries.len());
     for e in entries {
         let conds = conditions_of(&e.names, config).map_err(|(msg, best)| {
             let fix = best.as_ref().and_then(|b| e.value.key_span.map(|ks| (ks, b.clone())));
             Mistake { code: "CW002", message: msg, span: e.value.span, suggestion: best, fix }
         })?;
-        let key = condition_key(&conds);
-        if keys.contains(&key) {
+        if !matches_target(&conds, target) {
+            keys.push(None);
+            continue;
+        }
+        let mut key = condition_key(&conds);
+        // On universal native/host builds, preserve distinct ios/android platform branches.
+        if matches!(target, "native" | "host") {
+            let mut plats: Vec<&str> = conds
+                .iter()
+                .filter_map(|c| c.platform.as_deref())
+                .filter(|&p| p == "ios" || p == "android")
+                .collect();
+            if !plats.is_empty() {
+                plats.sort_unstable();
+                plats.dedup();
+                if key.is_empty() {
+                    key = plats.join("+");
+                } else {
+                    key = format!("{}+{key}", plats.join("+"));
+                }
+            }
+        }
+        if keys.iter().any(|k| k.as_deref() == Some(key.as_str())) {
             let label = if e.names.is_empty() {
                 "default".to_string()
             } else {
@@ -2904,7 +4188,7 @@ fn unique_cond_keys(entries: &[FlatEntry], config: &Config, span: Span) -> Resul
                 fix: None,
             });
         }
-        keys.push(key);
+        keys.push(Some(key));
     }
     Ok(keys)
 }
@@ -2929,7 +4213,7 @@ fn tree_to_value_ir(tree: &Tree, target: &Target, loc: &Located) -> Option<Value
             if let Some(ref val_call) = leaf.value {
                 let variable = extract_css_var(&leaf.atom.rule).unwrap_or_default();
                 let (mode, path) = match &target.dynamic {
-                    DynamicSpec::Allow { mode, path } => (*mode, path.clone()),
+                    DynamicSpec::Allow { mode, path } => (*mode, (*path).to_string()),
                     DynamicSpec::Refuse(_) => (2, String::new()),
                 };
                 Some(ValueIr::Dynamic {

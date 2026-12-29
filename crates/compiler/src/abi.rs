@@ -4,7 +4,8 @@
 //! This avoids JSON-escaping large source files across the JS/WASM boundary.
 
 use std::collections::BTreeMap;
-use std::sync::{Mutex, OnceLock};
+use std::fmt::Write as _;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::atoms::Atom;
 use crate::compile::{compile, Compilation, CompileOptions};
@@ -12,17 +13,20 @@ use crate::config::Config;
 use crate::diagnostics::write_diagnostics_json;
 use crate::evaluate::{ExternalConstants, Known};
 use crate::exports::extract_exports;
+use crate::host::write_host_bundle_json;
 use crate::ir::{write_call_ir, write_keyframes_ir, IR_VERSION};
 use crate::json::{self, write_str, Json};
+use crate::native::write_native_table_module;
+use crate::native_matrix::platform_matrix_json;
 use crate::sheet;
 
 pub const ABI_VERSION: u32 = 1;
 
-static CONFIGS: OnceLock<Mutex<Vec<Config>>> = OnceLock::new();
+static CONFIGS: OnceLock<Mutex<Vec<Arc<Config>>>> = OnceLock::new();
 static LAST_LEN: OnceLock<Mutex<usize>> = OnceLock::new();
 
-fn configs() -> &'static Mutex<Vec<Config>> {
-    CONFIGS.get_or_init(|| Mutex::new(vec![Config::default_config()]))
+fn configs() -> &'static Mutex<Vec<Arc<Config>>> {
+    CONFIGS.get_or_init(|| Mutex::new(vec![Arc::new(Config::default_config())]))
 }
 
 fn set_last_len(n: usize) {
@@ -44,16 +48,16 @@ pub fn register_config(config_json: &str) -> Result<u32, String> {
     let cfg = Config::from_json(&parsed)?;
     let mut list = configs().lock().map_err(|_| "lock poisoned".to_string())?;
     let id = list.len() as u32;
-    list.push(cfg);
+    list.push(Arc::new(cfg));
     Ok(id)
 }
 
-pub fn get_config_clone(id: u32) -> Config {
+pub fn get_config_arc(id: u32) -> Arc<Config> {
     configs()
         .lock()
         .ok()
         .and_then(|list| list.get(id as usize).cloned())
-        .unwrap_or_else(Config::default_config)
+        .unwrap_or_else(|| Arc::new(Config::default_config()))
 }
 
 pub fn parse_externals(val: Option<&Json>) -> ExternalConstants {
@@ -116,13 +120,18 @@ pub fn write_atom_json(out: &mut String, a: &Atom) {
 }
 
 pub fn compilation_to_json(file: &str, target: &str, res: &Compilation, emit_ir: bool) -> String {
-    let mut out = String::with_capacity(512);
+    let cap = 512
+        + res.atoms.len() * 140
+        + res.edits_utf16.len() * 64
+        + res.code.as_ref().map_or(0, |c| c.len() + c.len() / 8)
+        + res.map.as_ref().map_or(0, |m| m.mappings.len() + m.source_content.len() + 128);
+    let mut out = String::with_capacity(cap);
     out.push_str("{\"edits\":[");
     for (i, e) in res.edits_utf16.iter().enumerate() {
         if i > 0 {
             out.push(',');
         }
-        out.push_str(&format!("{{\"start\":{},\"end\":{},\"text\":", e.start, e.end));
+        let _ = write!(out, "{{\"start\":{},\"end\":{},\"text\":", e.start, e.end);
         write_str(&mut out, &e.text);
         out.push('}');
     }
@@ -144,7 +153,7 @@ pub fn compilation_to_json(file: &str, target: &str, res: &Compilation, emit_ir:
         }
         write_str(&mut out, h);
     }
-    out.push_str(&format!("],\"head\":{}", res.head_utf16));
+    let _ = write!(out, "],\"head\":{}", res.head_utf16);
     if let Some(ref code) = res.code {
         out.push_str(",\"code\":");
         write_str(&mut out, code);
@@ -152,6 +161,14 @@ pub fn compilation_to_json(file: &str, target: &str, res: &Compilation, emit_ir:
     if let Some(ref map) = res.map {
         out.push_str(",\"map\":");
         map.write_json(&mut out);
+    }
+    if !res.native_tables.is_empty() {
+        out.push_str(",\"nativeTables\":");
+        out.push_str(&write_native_table_module(&res.native_tables));
+    }
+    if let Some(ref hb) = res.host_bundle {
+        out.push_str(",\"hostBundle\":");
+        write_host_bundle_json(&mut out, hb);
     }
     out.push_str(",\"usedDeps\":{");
     for (i, (spec, names)) in res.used_deps.iter().enumerate() {
@@ -170,7 +187,7 @@ pub fn compilation_to_json(file: &str, target: &str, res: &Compilation, emit_ir:
     }
     out.push('}');
     if emit_ir {
-        out.push_str(&format!(",\"ir\":{{\"irVersion\":{IR_VERSION},\"file\":"));
+        let _ = write!(out, ",\"ir\":{{\"irVersion\":{IR_VERSION},\"file\":");
         write_str(&mut out, file);
         out.push_str(",\"target\":");
         write_str(&mut out, target);
@@ -198,9 +215,9 @@ pub fn handle_compile_frame(frame: &[u8]) -> String {
     };
     let config_id = meta.get("configId").and_then(Json::as_f64).unwrap_or(0.0) as u32;
     let config = if let Some(cfg_obj) = meta.get("config") {
-        Config::from_json(cfg_obj).unwrap_or_else(|_| get_config_clone(config_id))
+        Arc::new(Config::from_json(cfg_obj).unwrap_or_else(|_| (*get_config_arc(config_id)).clone()))
     } else {
-        get_config_clone(config_id)
+        get_config_arc(config_id)
     };
     let file = meta.get("file").and_then(Json::as_str).unwrap_or("module.tsx");
     let target = meta.get("target").and_then(Json::as_str).unwrap_or("web");
@@ -256,9 +273,9 @@ pub fn handle_explain_frame(frame: &[u8]) -> String {
     };
     let config_id = meta.get("configId").and_then(Json::as_f64).unwrap_or(0.0) as u32;
     let config = if let Some(cfg_obj) = meta.get("config") {
-        Config::from_json(cfg_obj).unwrap_or_else(|_| get_config_clone(config_id))
+        Arc::new(Config::from_json(cfg_obj).unwrap_or_else(|_| (*get_config_arc(config_id)).clone()))
     } else {
-        get_config_clone(config_id)
+        get_config_arc(config_id)
     };
     let file = meta.get("file").and_then(Json::as_str).unwrap_or("module.tsx");
     let target = meta.get("target").and_then(Json::as_str).unwrap_or("web");
@@ -342,7 +359,7 @@ pub fn handle_extract_exports_frame(frame: &[u8]) -> String {
         Err(e) => return format!("{{\"error\":{}}}", json::quote(&e)),
     };
     let config_id = meta.get("configId").and_then(Json::as_f64).unwrap_or(0.0) as u32;
-    let config = get_config_clone(config_id);
+    let config = get_config_arc(config_id);
     let file = meta.get("file").and_then(Json::as_str).unwrap_or("module.ts");
     let sources: Vec<String> = meta
         .get("sources")
@@ -361,9 +378,9 @@ pub fn handle_print_css_json(req_str: &str) -> String {
     };
     let config_id = req.get("configId").and_then(Json::as_f64).unwrap_or(0.0) as u32;
     let config = if let Some(cfg_obj) = req.get("config") {
-        Config::from_json(cfg_obj).unwrap_or_else(|_| get_config_clone(config_id))
+        Arc::new(Config::from_json(cfg_obj).unwrap_or_else(|_| (*get_config_arc(config_id)).clone()))
     } else {
-        get_config_clone(config_id)
+        get_config_arc(config_id)
     };
     let include_tokens = req.get("tokens").and_then(Json::as_bool).unwrap_or(false);
     let mut atoms = Vec::new();
@@ -432,6 +449,18 @@ fn write_result_bytes(bytes: &[u8]) -> *mut u8 {
     ptr
 }
 
+fn write_result_string(s: String) -> *mut u8 {
+    let bytes = s.into_bytes();
+    set_last_len(bytes.len());
+    if bytes.is_empty() {
+        return std::ptr::null_mut();
+    }
+    let mut boxed = bytes.into_boxed_slice();
+    let ptr = boxed.as_mut_ptr();
+    std::mem::forget(boxed);
+    ptr
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn abi_version() -> u32 {
     ABI_VERSION
@@ -484,7 +513,7 @@ pub unsafe extern "C" fn compile_module(ptr: *const u8, len: usize) -> *mut u8 {
     }
     let slice = unsafe { std::slice::from_raw_parts(ptr, len) };
     let out = handle_compile_frame(slice);
-    write_result_bytes(out.as_bytes())
+    write_result_string(out)
 }
 
 #[unsafe(no_mangle)]
@@ -494,7 +523,7 @@ pub unsafe extern "C" fn explain_module(ptr: *const u8, len: usize) -> *mut u8 {
     }
     let slice = unsafe { std::slice::from_raw_parts(ptr, len) };
     let out = handle_explain_frame(slice);
-    write_result_bytes(out.as_bytes())
+    write_result_string(out)
 }
 
 #[unsafe(no_mangle)]
@@ -504,7 +533,7 @@ pub unsafe extern "C" fn extract_module_exports(ptr: *const u8, len: usize) -> *
     }
     let slice = unsafe { std::slice::from_raw_parts(ptr, len) };
     let out = handle_extract_exports_frame(slice);
-    write_result_bytes(out.as_bytes())
+    write_result_string(out)
 }
 
 #[unsafe(no_mangle)]
@@ -517,5 +546,10 @@ pub unsafe extern "C" fn print_stylesheet(ptr: *const u8, len: usize) -> *mut u8
         return write_result_bytes(br#"{"error":"invalid utf-8"}"#);
     };
     let out = handle_print_css_json(s);
-    write_result_bytes(out.as_bytes())
+    write_result_string(out)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn platform_matrix() -> *mut u8 {
+    write_result_string(platform_matrix_json())
 }

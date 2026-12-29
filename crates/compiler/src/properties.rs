@@ -1,5 +1,6 @@
 //! Property table: every longhand, shorthand, specificity level, special handler and hint.
 
+use std::borrow::Cow;
 use crate::config::ScaleName;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -12,9 +13,43 @@ pub enum Kind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CssProps {
+    Static(&'static [&'static str]),
+    Owned(String),
+}
+
+impl CssProps {
+    pub fn as_strs(&self) -> Vec<&str> {
+        match self {
+            CssProps::Static(s) => s.to_vec(),
+            CssProps::Owned(s) => vec![s.as_str()],
+        }
+    }
+
+    pub fn to_strings(&self) -> Vec<String> {
+        match self {
+            CssProps::Static(s) => s.iter().map(|p| (*p).to_string()).collect(),
+            CssProps::Owned(s) => vec![s.clone()],
+        }
+    }
+
+    #[inline]
+    pub fn for_each(&self, mut f: impl FnMut(usize, &str)) {
+        match self {
+            CssProps::Static(s) => {
+                for (i, p) in s.iter().enumerate() {
+                    f(i, p);
+                }
+            }
+            CssProps::Owned(s) => f(0, s.as_str()),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Longhand {
-    pub key: String,
-    pub css: Vec<String>,
+    pub key: Cow<'static, str>,
+    pub css: CssProps,
     pub kind: Kind,
     pub scale: Option<ScaleName>,
 }
@@ -134,10 +169,10 @@ fn kebab(name: &str) -> String {
     out
 }
 
-fn lh(key: &str, css: &[&str], kind: Kind, scale: Option<ScaleName>) -> Longhand {
+const fn lh(key: &'static str, css: &'static [&'static str], kind: Kind, scale: Option<ScaleName>) -> Longhand {
     Longhand {
-        key: key.to_string(),
-        css: css.iter().map(|s| (*s).to_string()).collect(),
+        key: Cow::Borrowed(key),
+        css: CssProps::Static(css),
         kind,
         scale,
     }
@@ -211,14 +246,14 @@ pub fn lookup_longhand(key: &str) -> Option<Longhand> {
         "textIndent" => Some(lh("textIndent", &["text-indent"], Kind::Length, None)),
         "strokeWidth" => Some(lh("strokeWidth", &["stroke-width"], Kind::Number, None)),
         "opacity" | "order" | "scale" | "aspectRatio" | "tabSize" | "orphans" | "widows" | "strokeDashoffset" => {
-            Some(Longhand { key: key.to_string(), css: vec![kebab(key)], kind: Kind::Number, scale: None })
+            Some(Longhand { key: Cow::Owned(key.to_string()), css: CssProps::Owned(kebab(key)), kind: Kind::Number, scale: None })
         }
         "scrollMarginBlock" | "scrollMarginInline" | "scrollPaddingBlock" | "scrollPaddingInline" | "borderSpacing" => {
-            Some(Longhand { key: key.to_string(), css: vec![kebab(key)], kind: Kind::Length, scale: Some(ScaleName::Space) })
+            Some(Longhand { key: Cow::Owned(key.to_string()), css: CssProps::Owned(kebab(key)), kind: Kind::Length, scale: Some(ScaleName::Space) })
         }
         _ => {
             if RAW_PROPS.contains(&key) {
-                Some(Longhand { key: key.to_string(), css: vec![kebab(key)], kind: Kind::Raw, scale: None })
+                Some(Longhand { key: Cow::Owned(key.to_string()), css: CssProps::Owned(kebab(key)), kind: Kind::Raw, scale: None })
             } else {
                 None
             }
@@ -265,6 +300,7 @@ pub fn property(name: &str) -> Option<Property> {
         "rows" => Some(sh(&["rows"], 0, Some(Special::Columns))),
         "placeItems" => Some(sh(&["alignItems", "justifyItems"], 0, None)),
         "placeContent" => Some(sh(&["alignContent", "justifyContent"], 0, None)),
+        "aspect" => Some(sh(&["aspectRatio"], 9, None)),
         "animation" => Some(sh(&["animation"], 0, Some(Special::Animation))),
         _ => lookup_longhand(name).map(|l| Property { longhands: vec![l], level: 9, special: None }),
     }
@@ -288,7 +324,7 @@ pub fn all_property_names() -> Vec<&'static str> {
         "columns", "rows", "alignItems", "justifyItems", "placeItems", "placeContent",
         "shadow", "z", "transition", "duration", "ease", "delay", "animation",
         "content", "userSelect", "translate", "textWrap", "textIndent", "strokeWidth",
-        "opacity", "order", "scale", "aspectRatio", "tabSize", "orphans", "widows", "strokeDashoffset",
+        "opacity", "order", "scale", "aspect", "aspectRatio", "tabSize", "orphans", "widows", "strokeDashoffset",
         "scrollMarginBlock", "scrollMarginInline", "scrollPaddingBlock", "scrollPaddingInline", "borderSpacing",
     ];
     names.extend_from_slice(RAW_PROPS);

@@ -341,7 +341,7 @@ fn expand_spec_color_fn(name: &str, value: &str, config: &Config) -> Result<Opti
 fn expand_fluid_fn(name: &str, value: &str, scale: Option<ScaleName>, config: &Config) -> Result<Option<String>, ValueError> {
     if let Some(inner) = value.strip_prefix("fluid(").and_then(|s| s.strip_suffix(')')) {
         let parts: Vec<&str> = inner.split(',').map(str::trim).collect();
-        if parts.len() == 2 {
+        if parts.len() == 2 || parts.len() == 4 {
             let min_v = length(name, parts[0], scale, config)?;
             let max_v = length(name, parts[1], scale, config)?;
             return Ok(Some(format!("clamp({min_v},calc({min_v} + 2vw),{max_v})")));

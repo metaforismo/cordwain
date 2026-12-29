@@ -15,8 +15,9 @@ use cordwain_compiler::evaluate::ExternalConstants;
 use cordwain_compiler::exports::extract_exports;
 use cordwain_compiler::ir::{write_call_ir, CallIr, IR_VERSION};
 use cordwain_compiler::json::{self, write_str};
+use cordwain_compiler::native_matrix::platform_matrix_json;
 
-const HELP: &str = "Cordwain compiler CLI\n\n  cordwain check [paths...] [--json] [--fix] [--config file.json] [--target web|native]\n  cordwain explain <file>:<line>[:<col>] [--json] [--ir] [--config file.json] [--target web|native]\n";
+const HELP: &str = "Cordwain compiler CLI\n\n  cordwain check [paths...] [--json] [--fix] [--config file.json] [--target web|native|ios|android|host]\n  cordwain explain <file>:<line>[:<col>] [--json] [--ir] [--config file.json] [--target web|native|ios|android|host]\n  cordwain matrix [--json]\n";
 
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
@@ -27,6 +28,9 @@ fn main() {
     match args[0].as_str() {
         "check" => run_check(&args[1..]),
         "explain" => run_explain(&args[1..]),
+        "matrix" => {
+            println!("{}", platform_matrix_json());
+        }
         "bench-internal" => run_bench(&args[1..]),
         other => {
             eprintln!("Unknown command \"{other}\".\n\n{HELP}");
@@ -243,71 +247,123 @@ fn run_check(args: &[String]) {
     let mut all_diags: Vec<(String, Diagnostic, String)> = Vec::new();
     let mut fixed_count = 0usize;
 
-    for file in &files {
-        let Ok(src) = fs::read_to_string(file) else {
-            continue;
-        };
-        let file_str = file.to_string_lossy().to_string();
-        let externals = gather_externals_for(file, &src, &config, &sources, &mut export_cache);
-        let opts = CompileOptions {
-            config: &config,
-            sources: &sources,
-            target: &target,
-            dev: false,
-            source_attributes: false,
-            root: "",
-            helpers_import: "virtual:cordwain/helpers",
-            insert_import: "virtual:cordwain/insert",
-            module_id: &file_str,
-            emit_code: false,
-            emit_map: false,
-            emit_ir: false,
-            externals: &externals,
-        };
-        let mut res = compile(&src, &file_str, &opts);
-
-        if fix_mode && !res.diagnostics.is_empty() {
-            // Convert UTF-16 fix ranges back to UTF-8 byte offsets and apply non-overlapping fixes.
-            let byte_of_u16 = |u16_off: usize| -> usize {
-                let mut cur_u16 = 0usize;
-                for (bi, ch) in src.char_indices() {
-                    if cur_u16 == u16_off {
-                        return bi;
-                    }
-                    cur_u16 += ch.len_utf16();
-                }
-                src.len()
-            };
-            let mut edits: Vec<Edit> = Vec::new();
-            let mut last_end = 0usize;
-            let mut fixes: Vec<(usize, usize, String)> = res
-                .diagnostics
-                .iter()
-                .filter_map(|d| d.fix.as_ref().map(|f| (byte_of_u16(f.start), byte_of_u16(f.end), f.text.clone())))
-                .collect();
-            fixes.sort_by_key(|(s, e, _)| (*s, *e));
-            for (s, e, text) in fixes {
-                if s >= last_end && e <= src.len() {
-                    edits.push(Edit { start: s, end: e, text });
-                    last_end = e;
-                }
-            }
-            if !edits.is_empty() {
-                if let Ok((updated, _)) = apply_edits(&src, &edits, &file_str) {
-                    if fs::write(file, &updated).is_ok() {
-                        fixed_count += edits.len();
-                        res = compile(&updated, &file_str, &opts);
-                        for d in res.diagnostics {
-                            all_diags.push((file_str.clone(), d, updated.clone()));
+    let threads = std::thread::available_parallelism()
+        .map(|n| n.get().min(8))
+        .unwrap_or(1);
+    if !fix_mode && files.len() >= 16 && threads > 1 {
+        let chunk_size = files.len().div_ceil(threads);
+        let parts: Vec<Vec<(String, Diagnostic, String)>> = std::thread::scope(|s| {
+            let mut handles = Vec::with_capacity(threads);
+            for chunk in files.chunks(chunk_size) {
+                let cfg_ref = &config;
+                let srcs_ref = &sources;
+                let target_ref = target.as_str();
+                handles.push(s.spawn(move || {
+                    let mut local_cache = BTreeMap::new();
+                    let mut local_diags = Vec::new();
+                    for file in chunk {
+                        let Ok(src) = fs::read_to_string(file) else {
+                            continue;
+                        };
+                        let file_str = file.to_string_lossy().to_string();
+                        let externals = gather_externals_for(file, &src, cfg_ref, srcs_ref, &mut local_cache);
+                        let opts = CompileOptions {
+                            config: cfg_ref,
+                            sources: srcs_ref,
+                            target: target_ref,
+                            dev: false,
+                            source_attributes: false,
+                            root: "",
+                            helpers_import: "virtual:cordwain/helpers",
+                            insert_import: "virtual:cordwain/insert",
+                            module_id: &file_str,
+                            emit_code: false,
+                            emit_map: false,
+                            emit_ir: false,
+                            externals: &externals,
+                        };
+                        let res = compile(&src, &file_str, &opts);
+                        if !res.diagnostics.is_empty() {
+                            for d in res.diagnostics {
+                                local_diags.push((file_str.clone(), d, src.clone()));
+                            }
                         }
-                        continue;
+                    }
+                    local_diags
+                }));
+            }
+            handles.into_iter().map(|h| h.join().unwrap_or_default()).collect()
+        });
+        for part in parts {
+            all_diags.extend(part);
+        }
+    } else {
+        for file in &files {
+            let Ok(src) = fs::read_to_string(file) else {
+                continue;
+            };
+            let file_str = file.to_string_lossy().to_string();
+            let externals = gather_externals_for(file, &src, &config, &sources, &mut export_cache);
+            let opts = CompileOptions {
+                config: &config,
+                sources: &sources,
+                target: &target,
+                dev: false,
+                source_attributes: false,
+                root: "",
+                helpers_import: "virtual:cordwain/helpers",
+                insert_import: "virtual:cordwain/insert",
+                module_id: &file_str,
+                emit_code: false,
+                emit_map: false,
+                emit_ir: false,
+                externals: &externals,
+            };
+            let mut res = compile(&src, &file_str, &opts);
+
+            if fix_mode && !res.diagnostics.is_empty() {
+                // Convert UTF-16 fix ranges back to UTF-8 byte offsets and apply non-overlapping fixes.
+                let byte_of_u16 = |u16_off: usize| -> usize {
+                    let mut cur_u16 = 0usize;
+                    for (bi, ch) in src.char_indices() {
+                        if cur_u16 == u16_off {
+                            return bi;
+                        }
+                        cur_u16 += ch.len_utf16();
+                    }
+                    src.len()
+                };
+                let mut edits: Vec<Edit> = Vec::new();
+                let mut last_end = 0usize;
+                let mut fixes: Vec<(usize, usize, String)> = res
+                    .diagnostics
+                    .iter()
+                    .filter_map(|d| d.fix.as_ref().map(|f| (byte_of_u16(f.start), byte_of_u16(f.end), f.text.clone())))
+                    .collect();
+                fixes.sort_by_key(|(s, e, _)| (*s, *e));
+                for (s, e, text) in fixes {
+                    if s >= last_end && e <= src.len() {
+                        edits.push(Edit { start: s, end: e, text });
+                        last_end = e;
+                    }
+                }
+                if !edits.is_empty() {
+                    if let Ok((updated, _)) = apply_edits(&src, &edits, &file_str) {
+                        if fs::write(file, &updated).is_ok() {
+                            fixed_count += edits.len();
+                            res = compile(&updated, &file_str, &opts);
+                            for d in res.diagnostics {
+                                all_diags.push((file_str.clone(), d, updated.clone()));
+                            }
+                            continue;
+                        }
                     }
                 }
             }
-        }
 
-        for d in res.diagnostics {
-            all_diags.push((file_str.clone(), d, src.clone()));
+            for d in res.diagnostics {
+                all_diags.push((file_str.clone(), d, src.clone()));
+            }
         }
     }
 
@@ -526,7 +582,7 @@ fn format_value_brief(v: &cordwain_compiler::ir::ValueIr) -> String {
     }
 }
 
-/// Internal native benchmark helper: compiles all `.tsx` files in a directory cold, then one file 50×.
+/// Internal native benchmark helper: compiles all `.tsx` files in a directory cold (1 thread + parallel), then one file 50×.
 fn run_bench(args: &[String]) {
     let Some(dir) = args.first() else {
         eprintln!("Usage: cordwain bench-internal <dir>");
@@ -557,6 +613,39 @@ fn run_bench(args: &[String]) {
     }
     let cold_ms = t0.elapsed().as_secs_f64() * 1000.0;
 
+    let threads = std::thread::available_parallelism()
+        .map(|n| n.get().min(8))
+        .unwrap_or(1)
+        .min(loaded.len().max(1));
+    let tp0 = Instant::now();
+    let parallel_atoms = if threads > 1 && loaded.len() >= 16 {
+        let chunk_size = loaded.len().div_ceil(threads);
+        let counts: Vec<usize> = std::thread::scope(|s| {
+            let mut handles = Vec::with_capacity(threads);
+            for chunk in loaded.chunks(chunk_size) {
+                let cfg_ref = &cfg;
+                let srcs_ref = &srcs;
+                let exts_ref = &exts;
+                handles.push(s.spawn(move || {
+                    let mut sum = 0usize;
+                    for (name, code) in chunk {
+                        let mut opts = CompileOptions::simple(cfg_ref, srcs_ref, exts_ref);
+                        opts.emit_code = true;
+                        opts.emit_map = true;
+                        let res = compile(code, name, &opts);
+                        sum += res.atoms.len();
+                    }
+                    sum
+                }));
+            }
+            handles.into_iter().map(|h| h.join().unwrap_or(0)).collect()
+        });
+        counts.into_iter().sum()
+    } else {
+        total_atoms
+    };
+    let cold_parallel_ms = tp0.elapsed().as_secs_f64() * 1000.0;
+
     let sample = &loaded[42.min(loaded.len().saturating_sub(1))];
     let mut single_times = Vec::with_capacity(50);
     for _ in 0..50 {
@@ -571,10 +660,13 @@ fn run_bench(args: &[String]) {
     let median = single_times[single_times.len() / 2];
     let min = single_times[0];
     println!(
-        "{{\"modules\":{},\"totalAtoms\":{},\"coldMs\":{:.1},\"singleMedianMs\":{:.3},\"singleMinMs\":{:.3}}}",
+        "{{\"modules\":{},\"totalAtoms\":{},\"parallelAtoms\":{},\"threads\":{},\"coldMs\":{:.1},\"coldParallelMs\":{:.1},\"singleMedianMs\":{:.3},\"singleMinMs\":{:.3}}}",
         loaded.len(),
         total_atoms,
+        parallel_atoms,
+        threads,
         cold_ms,
+        cold_parallel_ms,
         median,
         min
     );

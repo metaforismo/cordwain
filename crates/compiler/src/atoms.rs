@@ -1,10 +1,11 @@
 //! Atomic CSS rule generation, exact FNV-1a class naming, dynamic CSS variables, and side checks.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use crate::conditions::{condition_key, order_of, Condition};
 use crate::config::Config;
 use crate::diagnostics::suggest;
-use crate::properties::{all_property_names, hint_for, property, Kind, Longhand, Special};
+use crate::properties::{all_property_names, hint_for, property, CssProps, Kind, Longhand, Special};
 use crate::value::{border, number, to_css, StyleVal, ValueError};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,8 +39,8 @@ pub struct Atom {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DynamicSpec {
-    Allow { mode: u8, path: String },
-    Refuse(String),
+    Allow { mode: u8, path: &'static str },
+    Refuse(&'static str),
 }
 
 #[derive(Debug, Clone)]
@@ -55,7 +56,7 @@ pub struct Target {
 impl Target {
     pub fn key(&self) -> String {
         if self.pseudo.is_empty() {
-            self.long.key.clone()
+            self.long.key.to_string()
         } else {
             format!("{}.{}", &self.pseudo[2..], self.long.key)
         }
@@ -71,7 +72,7 @@ impl Target {
             None => to_css(&self.name, &self.long, value, config),
             Some(Special::Border) => border(&self.name, value, config),
             Some(Special::Text) => {
-                let part = match self.long.key.as_str() {
+                let part = match self.long.key.as_ref() {
                     "fontSize" => "size",
                     "lineHeight" => "line",
                     _ => "weight",
@@ -148,7 +149,7 @@ impl Target {
                 StyleVal::Num(n) => Ok(format!("repeat({},minmax(0,1fr))", number(&self.name, *n, "")?)),
                 _ => to_css(&self.name, &self.long, value, config),
             },
-            Some(Special::Truncate) => Ok(match self.long.key.as_str() {
+            Some(Special::Truncate) => Ok(match self.long.key.as_ref() {
                 "textOverflow" => "ellipsis".to_string(),
                 "whiteSpace" => "nowrap".to_string(),
                 _ => "hidden".to_string(),
@@ -178,8 +179,8 @@ pub fn targets(name: &str, pseudo: &str) -> Result<Vec<Target>, ValueError> {
             ));
         }
         let long = Longhand {
-            key: format!("${}", name[2..].replace('-', "_")),
-            css: vec![name.to_string()],
+            key: Cow::Owned(format!("${}", name[2..].replace('-', "_"))),
+            css: CssProps::Owned(name.to_string()),
             kind: Kind::Raw,
             scale: None,
         };
@@ -189,7 +190,7 @@ pub fn targets(name: &str, pseudo: &str) -> Result<Vec<Target>, ValueError> {
             long,
             level: 0,
             special: None,
-            dynamic: DynamicSpec::Allow { mode: 2, path: String::new() },
+            dynamic: DynamicSpec::Allow { mode: 2, path: "" },
         }]);
     }
     let Some(found) = property(name) else {
@@ -210,42 +211,41 @@ pub fn targets(name: &str, pseudo: &str) -> Result<Vec<Target>, ValueError> {
     let mut out = Vec::with_capacity(found.longhands.len());
     for long in found.longhands {
         let plain = match long.kind {
-            Kind::Color => DynamicSpec::Allow { mode: 0, path: String::new() },
+            Kind::Color => DynamicSpec::Allow { mode: 0, path: "" },
             Kind::Length => DynamicSpec::Allow {
                 mode: 1,
-                path: long.scale.map(|s| format!("{}-", s.as_str())).unwrap_or_default(),
+                path: long.scale.map(|s| s.path()).unwrap_or(""),
             },
             Kind::Content => DynamicSpec::Refuse(
-                "Put changing text in the element, or in an attribute read with attr().".to_string(),
+                "Put changing text in the element, or in an attribute read with attr().",
             ),
             Kind::Number | Kind::Raw => DynamicSpec::Allow {
                 mode: 2,
-                path: long.scale.map(|s| format!("{}-", s.as_str())).unwrap_or_default(),
+                path: long.scale.map(|s| s.path()).unwrap_or(""),
             },
         };
         let dynamic = match found.special {
             None => plain,
             Some(Special::Border) => DynamicSpec::Refuse(
-                "Choose between known values: on ? \"accent\" : \"line\".".to_string(),
+                "Choose between known values: on ? \"accent\" : \"line\".",
             ),
             Some(Special::Text) => {
-                let part = match long.key.as_str() {
+                let part = match long.key.as_ref() {
                     "fontSize" => "size",
                     "lineHeight" => "line",
                     _ => "weight",
                 };
-                DynamicSpec::Allow { mode: 3, path: part.to_string() }
+                DynamicSpec::Allow { mode: 3, path: part }
             }
             Some(Special::Flex) => DynamicSpec::Refuse(
-                "Use grow, shrink and basis for a value that changes.".to_string(),
+                "Use grow, shrink and basis for a value that changes.",
             ),
             Some(Special::Animation) => DynamicSpec::Refuse(
-                "Choose between known values: busy ? \"spin 1s linear infinite\" : \"none\".".to_string(),
+                "Choose between known values: busy ? \"spin 1s linear infinite\" : \"none\".",
             ),
-            Some(Special::Columns) => DynamicSpec::Allow { mode: 2, path: String::new() },
-            Some(Special::Truncate | Special::Container) => {
-                DynamicSpec::Refuse(format!("Write {name}: on ? true : undefined."))
-            }
+            Some(Special::Columns) => DynamicSpec::Allow { mode: 2, path: "" },
+            Some(Special::Truncate) => DynamicSpec::Refuse("Write truncate: on ? true : undefined."),
+            Some(Special::Container) => DynamicSpec::Refuse("Write container: on ? true : undefined."),
         };
         out.push(Target {
             name: name.to_string(),
@@ -323,8 +323,7 @@ fn value_name(value: &StyleVal, css: &str) -> String {
     format!("{short}_{}", fnv_hash(css))
 }
 
-pub fn escape_class(class_name: &str) -> String {
-    let mut out = String::with_capacity(class_name.len() + 4);
+fn push_escaped_class(out: &mut String, class_name: &str) {
     for ch in class_name.chars() {
         if ch.is_ascii_alphanumeric() || ch == '_' || ch == '-' {
             out.push(ch);
@@ -333,6 +332,11 @@ pub fn escape_class(class_name: &str) -> String {
             out.push(ch);
         }
     }
+}
+
+pub fn escape_class(class_name: &str) -> String {
+    let mut out = String::with_capacity(class_name.len() + 4);
+    push_escaped_class(&mut out, class_name);
     out
 }
 
@@ -343,52 +347,105 @@ fn build_atom(
     end: &str,
     css: &str,
 ) -> Atom {
+    let prefix = origin.prefix();
+    let tkey_pseudo = !target.pseudo.is_empty();
+    let mut class_name = String::with_capacity(
+        prefix.len() + target.long.key.len() + target.pseudo.len() + end.len() + 16,
+    );
+    class_name.push_str(prefix);
+    if tkey_pseudo {
+        class_name.push_str(&target.pseudo[2..]);
+        class_name.push('.');
+    }
+    class_name.push_str(&target.long.key);
+
+    if conditions.is_empty() {
+        class_name.push('-');
+        class_name.push_str(end);
+        let mut rule = String::with_capacity(class_name.len() * 2 + css.len() + 32);
+        rule.push('.');
+        push_escaped_class(&mut rule, &class_name);
+        if origin == Origin::App {
+            rule.push_str(":not(#_)");
+        } else {
+            rule.push('.');
+            push_escaped_class(&mut rule, &class_name);
+        }
+        rule.push_str(&target.pseudo);
+        rule.push('{');
+        target.long.css.for_each(|i, p| {
+            if i > 0 {
+                rule.push(';');
+            }
+            rule.push_str(p);
+            rule.push(':');
+            rule.push_str(css);
+        });
+        rule.push('}');
+        return Atom {
+            class_name,
+            order: String::new(),
+            at: Vec::new(),
+            rule,
+        };
+    }
+
     let cond = condition_key(conditions);
-    let cond_part = if cond.is_empty() {
-        String::new()
-    } else {
-        format!(":{cond}")
-    };
-    let class_name = format!("{}{}{cond_part}-{end}", origin.prefix(), target.key());
+    if !cond.is_empty() {
+        class_name.push(':');
+        class_name.push_str(&cond);
+    }
+    class_name.push('-');
+    class_name.push_str(end);
+
     let mut sorted: Vec<&Condition> = conditions
         .iter()
         .filter(|c| c.platform.is_none())
         .collect();
     sorted.sort_by(|a, b| a.rank.cmp(&b.rank));
-    let dot = format!(".{}", escape_class(&class_name));
-    let strength = if origin == Origin::App {
-        ":not(#_)".to_string()
-    } else {
-        dot.clone()
-    };
-    let ancestors: String = sorted
-        .iter()
-        .filter_map(|c| c.ancestor.as_deref())
-        .collect();
-    let pseudos: String = sorted
-        .iter()
-        .filter_map(|c| c.pseudo.as_deref())
-        .collect();
+
     let mut at: Vec<String> = Vec::new();
+    let mut rule = String::with_capacity(class_name.len() * 2 + css.len() + 64);
     for c in &sorted {
+        if let Some(ref anc) = c.ancestor {
+            rule.push_str(anc);
+        }
+    }
+    rule.push('.');
+    push_escaped_class(&mut rule, &class_name);
+    if origin == Origin::App {
+        rule.push_str(":not(#_)");
+    } else {
+        rule.push('.');
+        push_escaped_class(&mut rule, &class_name);
+    }
+    for c in &sorted {
+        if let Some(ref ps) = c.pseudo {
+            rule.push_str(ps);
+        }
         if let Some(ref a) = c.at {
             if !at.contains(a) {
                 at.push(a.clone());
             }
         }
     }
-    let decls: String = target
-        .long
-        .css
-        .iter()
-        .map(|p| format!("{p}:{css}"))
-        .collect::<Vec<_>>()
-        .join(";");
+    rule.push_str(&target.pseudo);
+    rule.push('{');
+    target.long.css.for_each(|i, p| {
+        if i > 0 {
+            rule.push(';');
+        }
+        rule.push_str(p);
+        rule.push(':');
+        rule.push_str(css);
+    });
+    rule.push('}');
+
     Atom {
         class_name,
         order: order_of(conditions),
         at,
-        rule: format!("{ancestors}{dot}{strength}{pseudos}{}{{{decls}}}", target.pseudo),
+        rule,
     }
 }
 
@@ -441,7 +498,7 @@ pub fn make_dynamic_atom(
     conditions: &[Condition],
     origin: Origin,
 ) -> Result<(Atom, String), ValueError> {
-    if let DynamicSpec::Refuse(ref msg) = target.dynamic {
+    if let DynamicSpec::Refuse(msg) = target.dynamic {
         return Err(ValueError::new(
             "CW012",
             format!("{} needs a value that is known when the app is built. {msg}", target.name),
