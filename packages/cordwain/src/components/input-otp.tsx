@@ -10,6 +10,7 @@ export interface InputOTPProps extends Classes {
   readonly onChange: (value: string) => void;
   /** Once, when the last place is filled. */
   readonly onComplete?: (value: string) => void;
+  /** How many places. */
   readonly length?: number;
   /** A gap after this many places. */
   readonly every?: number;

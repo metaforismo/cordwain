@@ -17,7 +17,9 @@ const JUSTIFY = { start: baseStyle({ justifyContent: "flex-start" }), center: ba
 export interface StackProps extends Box {
   /** Beside each other instead of below. */
   readonly row?: boolean;
+  /** Where they stand across the direction. */
   readonly align?: keyof typeof ALIGN;
+  /** Where they stand along the direction. */
   readonly justify?: keyof typeof JUSTIFY;
   /** What does not fit goes to the next line. */
   readonly wrap?: boolean;

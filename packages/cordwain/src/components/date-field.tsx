@@ -137,6 +137,7 @@ export function TimeField({ label, value, onChange, step, hour12, disabled = fal
 }
 
 export interface DatePickerProps extends DateFieldProps {
+  /** Days that cannot be chosen. */
   readonly isDisabled?: (day: Day) => boolean;
 }
 /** A date to type, or to find in a calendar. */

@@ -10,6 +10,7 @@ export interface Step {
 }
 export interface StepperProps extends Classes {
   readonly label: string;
+  /** The steps in their order. */
   readonly steps: readonly Step[];
   /** The step that is being done, from 0. As many as there are steps means all are done. */
   readonly current: number;
@@ -22,7 +23,7 @@ export interface StepperProps extends Classes {
 /** The way through something long. What is done is sewn, what is still to come is only pricked. */
 export function Stepper({ label, steps, current, onChange, upright = false, className, style }: StepperProps) {
   return (
-    <ol aria-label={label} {...baseStyle({ display: "flex", flexDirection: upright ? "column" : "row", m: 0, p: 0, listStyle: "none", minW: 0 }, { className, style })}>
+    <ol aria-label={label} {...baseStyle({ display: "flex", flexDirection: upright ? "column" : "row", m: 0, p: 0, listStyle: "none", w: upright ? "auto" : "100%", minW: 0 }, { className, style })}>
       {steps.map((s, i) => {
         const done = i < current;
         const here = i === current;

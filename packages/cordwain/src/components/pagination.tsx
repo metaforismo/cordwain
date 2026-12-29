@@ -8,6 +8,7 @@ export interface PaginationProps extends Classes {
   readonly label?: string;
   /** From 1. */
   readonly page: number;
+  /** How many pages there are. */
   readonly count: number;
   readonly onChange?: (page: number) => void;
   /** Makes the pages real links, which can be opened beside this one. */
@@ -42,10 +43,10 @@ export function Pagination({ label = "Pages", page, count, onChange, hrefFor, cl
     return hrefFor && !off ? <Anchor href={hrefFor(to)} onClick={press} {...props}>{children}</Anchor> : <button type="button" disabled={off} onClick={press} {...props}>{children}</button>;
   };
   return (
-    <nav aria-label={label} {...baseStyle({ container: true, minW: 0 }, { className, style })}>
+    <nav aria-label={label} {...baseStyle({ container: true, w: "100%", minW: 0 }, { className, style })}>
       <ul {...baseStyle({ display: "flex", alignItems: "center", justifyContent: "center", gap: 2, m: 0, p: 0, listStyle: "none" })}>
         <li>{go(at - 1, "Page before", <StartIcon />, at === 1)}</li>
-        <li {...baseStyle({ display: { default: "block", "@>=420": "none" }, px: 10, text: "label", color: "ink", fontVariantNumeric: "tabular-nums" })}><bdi>{at} of {count}</bdi></li>
+        <li {...baseStyle({ display: { default: "block", "@>=420": "none" }, px: 10, text: "label", color: "ink", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" })}><bdi>{at} of {count}</bdi></li>
         {pagesOf(at, count).map((n, i) => (
           <li key={i} {...baseStyle({ display: { default: "none", "@>=420": "block" } })}>
             {n === 0 ? <span aria-hidden="true" {...baseStyle({ display: "grid", placeItems: "center", minW: "md", h: "md", color: "ink-tertiary" })}>…</span> : go(n, `Page ${n}`, (

@@ -23,7 +23,7 @@ function counted(length: number, limit: number | undefined, error: string | null
   const over = length - limit;
   return {
     error: error ?? (over > 0 ? `${over} ${over === 1 ? "character" : "characters"} too many.` : undefined),
-    count: <span {...baseStyle({ fontVariantNumeric: "tabular-nums", color: over > 0 ? "danger" : "ink-tertiary" })}>{length} of {limit}</span>,
+    count: <span {...baseStyle({ fontVariantNumeric: "tabular-nums", color: over > 0 ? "danger" : "ink-tertiary" })}><bdi>{length} of {limit}</bdi></span>,
   };
 }
 
@@ -39,6 +39,7 @@ export function TextField({ label, hideLabel, hint, error, optional, aside, clas
 }
 
 export interface TextAreaProps extends FieldBase, Omit<AreaProps, "className" | "style"> {
+  /** The most letters. It is said how many are left. */
   readonly limit?: number;
 }
 

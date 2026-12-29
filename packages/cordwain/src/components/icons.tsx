@@ -20,7 +20,7 @@ export function makeIcon(paths: string, flip = false) {
 }
 
 /** An icon of your own on the same grid, for one place. For more than one, use `makeIcon`. */
-export function Icon({ path, flip = false, size = 16, label }: IconProps & { readonly path: string; readonly flip?: boolean }) {
+export function Icon({ path, flip = false, size = 16, label }: IconProps & { /** The `d` of a path on a grid of 16. */ readonly path: string; /** Turns it round where people read from right to left. */ readonly flip?: boolean }) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} {...(flip ? baseStyle(icon, { scale: { rtl: "-1 1" } }) : icon)}>
       <path d={path} />

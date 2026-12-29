@@ -20,11 +20,13 @@ export interface DropZoneProps extends FilesOptions, Classes {
   readonly label?: string;
   /** What to do, in a few words. */
   readonly children?: ReactNode;
+  /** The words on the button. */
   readonly button?: string;
   /** Kinds and sizes, in words. */
   readonly hint?: ReactNode;
   /** Files that are there or on their way. */
   readonly files?: readonly DropFile[];
+  /** Gives each file a button that takes it away. */
   readonly onRemove?: (id: string) => void;
 }
 

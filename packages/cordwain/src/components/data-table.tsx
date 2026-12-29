@@ -22,15 +22,21 @@ export interface DataTableProps<T> extends Classes {
   readonly rowLabel?: (row: T) => string;
   /** Words to look for in all columns. */
   readonly query?: string;
+  /** How it is sorted, when you keep that yourself. */
   readonly sorts?: readonly Sort[];
+  /** Told the new order. */
   readonly onSortsChange?: (sorts: readonly Sort[]) => void;
+  /** What it is filtered by, when you keep that yourself. */
   readonly filters?: Filters;
+  /** Told the new filters. */
   readonly onFiltersChange?: (filters: Filters) => void;
   /** Keys of the chosen rows. With it every row has a box. */
   readonly selected?: ReadonlySet<string>;
+  /** Told the keys of all marked rows. */
   readonly onSelectedChange?: (marked: ReadonlySet<string>) => void;
   /** Enter, or a press on a row. */
   readonly onOpen?: (row: T) => void;
+  /** In pixels, the same for all. */
   readonly rowHeight?: number;
   /** Shown when there is nothing at all, or nothing that fits. */
   readonly empty?: ReactNode;
@@ -44,6 +50,7 @@ const none: ReadonlySet<string> = new Set();
 
 const cell = baseStyle({ display: "flex", alignItems: "center", minW: 0, px: 12, bg: "inherit", outlineOffset: -2 });
 const pinned = baseStyle({ position: "sticky", z: 1 });
+const heading = baseStyle({ display: "flex", alignItems: "center", gap: 4, grow: 1, alignSelf: "stretch", minW: 0, m: 0, p: 0, border: 0, bg: "transparent", font: "inherit", text: "label", textAlign: "start" });
 /** In a narrow place two pinned sides would leave nothing in between. */
 const pinnedEnd = baseStyle({ position: { default: "relative", "@>=520": "sticky" }, z: 1 });
 /** The box as wide as its column, whose middle is where the finger goes. */
@@ -367,13 +374,14 @@ function Header<T>({ column: c, index, id, colindex, end, rows, sort, sorts, fil
       aria-keyshortcuts={c.filter ? "Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" : "Alt+ArrowLeft Alt+ArrowRight"}
       {...baseStyle(cell, c.pinned === "end" ? pinnedEnd : c.pinned ? pinned : { position: "relative" }, end && { flexDirection: "row-reverse" }, edge === "start" && { borderE: "1px solid var(--start-edge)" }, edge === "end" && { borderS: "1px solid var(--end-edge)" }, { gap: 2, px: 12, outline: active ? "2px var(--ring)" : "none" }, place && { style: place })}
     >
-      <button
-        type="button" tabIndex={-1} disabled={!sortable} onPointerDown={(e) => e.pointerType === "mouse" && e.preventDefault()} onClick={(e) => onSort(e.shiftKey)}
-        {...baseStyle({ display: "flex", flexDirection: end ? "row-reverse" : "row", alignItems: "center", gap: 4, grow: 1, alignSelf: "stretch", minW: 0, m: 0, p: 0, border: 0, bg: "transparent", font: "inherit", text: "label", color: by ? "ink" : { default: "ink-secondary", hover: "ink" }, cursor: sortable ? "pointer" : "default", textAlign: "start" })}
-      >
-        <span {...baseStyle({ truncate: true })}>{c.header}</span>
-        {sortable && <span aria-hidden="true" {...baseStyle({ display: "inline-flex", alignItems: "center", shrink: 0, opacity: by ? 1 : { default: 0, groupHover: 0.45 }, transition: "opacity", duration: "press" })}><Arrow size={12} />{by && sorts.length > 1 && <span {...baseStyle({ text: "caption" })}>{sort + 1}</span>}</span>}
-      </button>
+      {sortable ? (
+        <button type="button" tabIndex={-1} onPointerDown={(e) => e.pointerType === "mouse" && e.preventDefault()} onClick={(e) => onSort(e.shiftKey)} {...baseStyle(heading, { flexDirection: end ? "row-reverse" : "row", color: by ? "ink" : { default: "ink-secondary", hover: "ink" }, cursor: "pointer" })}>
+          <span {...baseStyle({ truncate: true })}>{c.header}</span>
+          <span aria-hidden="true" {...baseStyle({ display: "inline-flex", alignItems: "center", shrink: 0, opacity: by ? 1 : { default: 0, groupHover: 0.45 }, transition: "opacity", duration: "press" })}><Arrow size={12} />{by && sorts.length > 1 && <span {...baseStyle({ text: "caption" })}>{sort + 1}</span>}</span>
+        </button>
+      ) : (
+        <div {...baseStyle(heading, { flexDirection: end ? "row-reverse" : "row", color: "ink-secondary" })}><span {...baseStyle({ truncate: true })}>{c.header}</span></div>
+      )}
       {c.filter && (
         <Popover
           label={`Filter ${c.header}`} open={open} onOpenChange={onOpen} placement={{ align: end ? "end" : "start", gap: 6 }}

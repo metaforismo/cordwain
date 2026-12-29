@@ -28,6 +28,7 @@ export interface Command {
 export interface CommandPaletteProps {
   readonly open: boolean;
   readonly onClose: () => void;
+  /** Everything that can be done. */
   readonly commands: readonly Command[];
   readonly label?: string;
   readonly placeholder?: string;

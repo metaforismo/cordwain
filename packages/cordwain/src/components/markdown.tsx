@@ -10,6 +10,7 @@ import { hidden } from "./look";
 interface Drawing {
   /** Draws a block of code in your own way, with colours for example. */
   readonly code?: ((block: { readonly language: string; readonly text: string }) => ReactNode) | undefined;
+  /** Shows pictures. Only for text you trust. */
   readonly images: boolean;
   /** Which heading a single # is in the page. */
   readonly level: number;

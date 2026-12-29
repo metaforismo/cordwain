@@ -13,6 +13,7 @@ export interface TabItem<V extends string> extends Choice<V> {
 }
 export interface TabsProps<V extends string> extends Classes {
   readonly label: string;
+  /** The tabs, each with its panel in `content`. */
   readonly tabs: readonly TabItem<V>[];
   readonly value: V;
   readonly onChange: (value: V) => void;
@@ -28,7 +29,12 @@ export function Tabs<V extends string>({ label, tabs, value, onChange, fill = fa
   const { group, mark } = useMark(index);
   const roving = useRoving({ count: tabs.length, isDisabled: (i) => tabs[i]?.disabled ?? false, selected: index, onSelect: (i) => tabs[i] && onChange(tabs[i].value) });
   useLayoutEffect(() => {
-    group.current?.querySelectorAll<HTMLElement>("[data-item]")[index]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const row = group.current;
+    const tab = row?.querySelectorAll<HTMLElement>("[data-item]")[index];
+    if (!row || !tab || row.scrollWidth <= row.clientWidth) return;
+    // Only the row moves. `scrollIntoView` would also take the page along, to tabs that nobody asked for yet.
+    const [r, t] = [row.getBoundingClientRect(), tab.getBoundingClientRect()];
+    row.scrollLeft += Math.min(0, t.left - r.left) + Math.max(0, t.right - r.right);
   }, [index, group]);
   return (
     <>

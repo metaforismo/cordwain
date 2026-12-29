@@ -19,6 +19,7 @@ export type ComboboxProps<V extends string | number> = Classes & {
   readonly options: readonly Option<V>[] | Load<V>;
   /** Options that are chosen already but not loaded yet. */
   readonly known?: readonly Option<V>[];
+  /** Lets people add what is missing. Told the text. */
   readonly onCreate?: (text: string) => void;
   readonly placeholder?: string;
   readonly empty?: string;

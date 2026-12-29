@@ -12,6 +12,7 @@ export interface NumberOptions {
   readonly min?: number;
   readonly max?: number;
   readonly step?: number;
+  /** After the number, such as "kg". */
   readonly unit?: string;
   readonly disabled?: boolean;
   /** What to say for `null`, such as "Mixed". */

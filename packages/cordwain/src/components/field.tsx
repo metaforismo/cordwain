@@ -21,7 +21,7 @@ export interface FieldBase extends Classes {
 }
 export type FieldProps = FieldBase & { readonly required?: boolean } &
   (
-    | { /** Any control of the kit. */ readonly children: ReactNode; readonly multiline?: undefined }
+    | { /** Any control of the kit. */ readonly children: ReactNode; /** Several lines instead of one. */ readonly multiline?: undefined }
     | ({ readonly children?: undefined; readonly multiline?: false } & Omit<InputProps, "className" | "style">)
     | ({ readonly children?: undefined; readonly multiline: true } & Omit<AreaProps, "className" | "style">)
   );

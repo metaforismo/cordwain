@@ -5,12 +5,13 @@ import { focusRing, hidden } from "./look";
 
 export interface AnchorProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
   readonly ref?: Ref<HTMLAnchorElement> | undefined;
+  /** Where it goes. */
   readonly href?: string;
 }
 const Router = createContext<ComponentType<AnchorProps> | "a">("a");
 
 /** Gives every link of the kit the router of the app: `<LinkProvider component={NextLink}>`. */
-export const LinkProvider = ({ component, children }: { readonly component: ComponentType<AnchorProps>; readonly children: ReactNode }) => <Router value={component}>{children}</Router>;
+export const LinkProvider = ({ component, children }: { /** The link of your router. It gets the same props as an `a`. */ readonly component: ComponentType<AnchorProps>; readonly children: ReactNode }) => <Router value={component}>{children}</Router>;
 
 /** A link without a look, drawn by the router of the app where there is one. */
 export function Anchor(props: AnchorProps) {

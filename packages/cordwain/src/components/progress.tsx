@@ -109,7 +109,9 @@ export function Spinner({ label = "Loading", size = 20, late = false, className,
 export interface SkeletonProps extends Classes {
   /** So many lines of text. The last one is shorter, as it mostly is. */
   readonly lines?: number;
+  /** In pixels, or a part of the width there is. */
   readonly w?: number | `${number}%`;
+  /** In pixels. */
   readonly h?: number;
   /** For a portrait. */
   readonly round?: boolean;
@@ -139,6 +141,7 @@ const TONES = {
   danger: baseStyle({ bg: "color-mix(in srgb, $danger 9%, $overlay)", color: "danger", border: "1px solid color-mix(in srgb, $danger 26%, transparent)" }),
 };
 export interface BadgeProps extends Classes {
+  /** What kind of word it is. */
   readonly tone?: keyof typeof TONES;
   readonly icon?: ReactNode;
   readonly children?: ReactNode;

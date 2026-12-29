@@ -13,6 +13,7 @@ export interface AlertDialogProps extends Classes {
   readonly description: ReactNode;
   /** The verb of the question: "Delete". */
   readonly confirm: string;
+  /** The words on the harmless button. */
   readonly cancel?: string;
   /** It destroys something. The focus starts on the way out. */
   readonly danger?: boolean;

@@ -2,7 +2,7 @@
 import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
 import { launch } from "./chrome.mjs";
-import { startServer } from "./server.mjs";
+import { startServer, startSite } from "./server.mjs";
 import * as behaviour from "./behaviour.mjs";
 import * as data from "./data.mjs";
 import * as dates from "./dates.mjs";
@@ -10,24 +10,28 @@ import * as forms from "./forms.mjs";
 import * as motion from "./motion.mjs";
 import * as navigation from "./navigation.mjs";
 import * as rest from "./rest.mjs";
+import * as site from "./site.mjs";
 import * as styles from "./styles.mjs";
 
 const wanted = (process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "").toLowerCase().split("|");
 const servers = await Promise.all(["dev", "built", "runtime"].map((kind) => startServer(kind, { createServer, react })));
-const urls = Object.fromEntries(servers.map((s) => [s.kind, s.url]));
 const chrome = await launch();
-const tests = [...Object.values(behaviour), ...Object.values(data), ...Object.values(dates), ...Object.values(forms), ...Object.values(motion), ...Object.values(navigation), ...Object.values(rest), ...Object.values(styles)].flat().filter((t) => wanted.some((w) => t.name.toLowerCase().includes(w)));
+const tests = [...Object.values(behaviour), ...Object.values(data), ...Object.values(dates), ...Object.values(forms), ...Object.values(motion), ...Object.values(navigation), ...Object.values(rest), ...Object.values(site), ...Object.values(styles)].flat().filter((t) => wanted.some((w) => t.name.toLowerCase().includes(w)));
+// The site takes longest to build, so only when one of its tests is wanted.
+if (tests.some((t) => t.once)) servers.push(await startSite());
+const urls = Object.fromEntries(servers.map((s) => [s.kind, s.url]));
 // Both ways in one go share the servers and the browser, which take longer to start than most tests to run.
 const kinds = process.argv.includes("--both") ? ["dev", "built"] : [process.argv.includes("--built") ? "built" : "dev"];
 let failed = 0;
-const queue = kinds.flatMap((kind) => tests.map((test) => ({ ...test, kind })));
+const queue = kinds.flatMap((kind, i) => tests.filter((t) => !t.once || i === 0).map((test) => ({ ...test, kind })));
 const total = queue.length;
 
 async function worker() {
   for (let test = queue.shift(); test; test = queue.shift()) {
     const pages = [];
     const open = async (fixture, options = {}) => {
-      const page = await chrome.open(`${urls[options.kind ?? test.kind]}?f=${fixture}${options.rtl ? "&rtl" : ""}`, options);
+      // The site has addresses of its own, and is the same in both ways.
+      const page = await chrome.open(options.site ? `${urls.site}${fixture ? `${fixture}.html` : ""}` : `${urls[options.kind ?? test.kind]}?f=${fixture}${options.rtl ? "&rtl" : ""}`, options);
       pages.push(page);
       await page.until(() => document.querySelector("#root")?.childElementCount > 0);
       return page;

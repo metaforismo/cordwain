@@ -3,11 +3,13 @@ import { baseStyle } from "../style";
 import { ImageIcon } from "./icons";
 
 export interface ImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, "alt" | "width" | "height" | "placeholder"> {
+  /** The address of the picture. */
   readonly src: string;
   /** What is to be seen. Empty for a picture that only decorates. */
   readonly alt: string;
   /** Width by height, as in `3 / 2`. Its place is kept until it is there. */
   readonly ratio?: number;
+  /** Fill the place and lose the edges, or show all of it. */
   readonly fit?: "cover" | "contain";
   /** A colour or a tiny picture (`data:`) to see until then. */
   readonly until?: string;

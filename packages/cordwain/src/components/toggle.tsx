@@ -6,6 +6,7 @@ import { IconButton } from "./icon-button";
 import { focusRing } from "./look";
 
 export interface ToggleProps extends Omit<ButtonProps, "pressed" | "onChange" | "busy" | "variant"> {
+  /** Whether it is down. */
   readonly pressed: boolean;
   readonly onChange: (pressed: boolean) => void;
   /** A name for a button that shows only an icon. It becomes the tooltip as well. */

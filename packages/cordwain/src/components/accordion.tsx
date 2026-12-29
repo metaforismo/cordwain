@@ -14,6 +14,7 @@ export interface CollapsibleProps extends Classes {
   /** Without it the part keeps its own state. */
   readonly open?: boolean;
   readonly onOpenChange?: (open: boolean) => void;
+  /** Open at first. */
   readonly startsOpen?: boolean;
   readonly disabled?: boolean;
 }
@@ -52,6 +53,7 @@ export interface AccordionProps extends Classes {
   /** The ids of what is open. Without it the part keeps its own state. */
   readonly open?: readonly string[];
   readonly onOpenChange?: (open: readonly string[]) => void;
+  /** The ids of what is open at first. */
   readonly startsOpen?: readonly string[];
   /** Opening one closes the others. */
   readonly one?: boolean;

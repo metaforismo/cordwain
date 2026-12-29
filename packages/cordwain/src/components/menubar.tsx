@@ -8,6 +8,7 @@ import { MenuPanel } from "./menu";
 
 export interface MenubarProps extends Classes {
   readonly label: string;
+  /** Each menu with its name and items. */
   readonly menus: readonly { readonly label: string; readonly items: readonly MenuItem[]; readonly disabled?: boolean }[];
 }
 

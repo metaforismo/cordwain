@@ -80,6 +80,7 @@ export interface InputGroupProps extends Classes {
   readonly end?: ReactNode;
   readonly children: ReactNode;
   readonly disabled?: boolean;
+  /** Marks it as wrong. A `Field` with an error does this by itself. */
   readonly invalid?: boolean;
 }
 

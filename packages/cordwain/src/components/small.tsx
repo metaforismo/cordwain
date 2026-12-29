@@ -13,7 +13,7 @@ const STATUS = {
 } as const;
 
 /** A state as a colour, a shape and a word, so that nobody has to tell colours apart. */
-export function StatusDot({ status, label, showLabel = false, className, style }: { readonly status: Status; /** Better words than "Passed". */ readonly label?: string; readonly showLabel?: boolean } & Classes) {
+export function StatusDot({ status, label, showLabel = false, className, style }: { /** Which state. */ readonly status: Status; /** Better words than "Passed". */ readonly label?: string; /** Shows the word beside the sign. */ readonly showLabel?: boolean } & Classes) {
   const { word, path } = STATUS[status];
   const tone = { passed: "success", failed: "danger", warning: "warning", skipped: "ink-tertiary", running: "thread", unknown: "ink-tertiary" } as const;
   return (
@@ -40,6 +40,7 @@ export function initials(name: string): string {
 
 export interface AvatarProps extends Classes {
   readonly name: string;
+  /** The address of the picture. */
   readonly src?: string | undefined;
   readonly size?: 20 | 24 | 32 | 40;
   /** People are round, agents are square. */
@@ -63,7 +64,7 @@ export function Avatar({ name, src, size = 24, kind = "person", present = false,
 }
 
 /** Says why there is nothing, and what to do about it. */
-export function EmptyState({ title, children, icon, action, className, style }: { readonly title: string; readonly children?: ReactNode; readonly icon?: ReactNode; readonly action?: ReactNode } & Classes) {
+export function EmptyState({ title, children, icon, action, className, style }: { readonly title: string; readonly children?: ReactNode; readonly icon?: ReactNode; /** A button for what to do next. */ readonly action?: ReactNode } & Classes) {
   return (
     <div {...baseStyle({ display: "grid", justifyItems: "center", alignContent: "center", gap: 6, p: 24, textAlign: "center", color: "ink-secondary" }, { className, style })}>
       {icon && <span {...baseStyle({ mb: 4, color: "ink-tertiary" })}>{icon}</span>}

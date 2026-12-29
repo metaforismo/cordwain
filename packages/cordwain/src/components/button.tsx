@@ -56,6 +56,7 @@ const base = baseStyle({
   transition: "background-color, border-color, color, box-shadow, translate, scale", duration: { default: "fast", press: "press" }, ease: "out",
 });
 
+/** Does something here, and says what in a verb. */
 export function Button({ variant = "secondary", size = "md", icon, iconEnd, busy = false, pressed, disabled, children, className, style, onClick, ...rest }: ButtonProps) {
   const joint = use(Joined);
   return (

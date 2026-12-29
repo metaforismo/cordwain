@@ -28,7 +28,7 @@ const top = baseStyle(focusRing, {
   "::before": { content: '""', position: "absolute", insetY: 0, insetX: -10 }, outlineOffset: { focus: -5 }, transition: "color", duration: "fast",
 });
 const line = baseStyle(focusRing, {
-  position: "relative", display: "flex", alignItems: "center", gap: 10, w: "100%", minH: { default: 34, touch: 44 }, ps: 12, pe: 10, py: 4, m: 0, border: 0, r: "md", bg: { default: "transparent", hover: "control", selected: "control" }, color: { default: "ink-secondary", hover: "ink", selected: "ink" }, font: "inherit", text: "label", textAlign: "start", textDecoration: "none", cursor: "pointer",
+  position: "relative", display: "flex", alignItems: "center", gap: 10, w: "100%", minH: { default: 34, touch: 44 }, ps: 12, pe: 10, py: 4, m: 0, border: 0, r: "md", bg: { default: "transparent", hover: "control", selected: "control" }, color: { default: "ink-secondary", hover: "ink", selected: "ink" }, font: "inherit", text: "label", fontWeight: { default: 500, selected: 600 }, textAlign: "start", textDecoration: "none", cursor: "pointer",
   outlineOffset: { focus: -2 }, transition: "background-color, color", duration: "fast",
 });
 

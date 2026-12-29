@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "bun test packages/cordwain/src test/unit test/parity",
     "test:browser": "node test/browser/run.mjs",
+    "test:pictures": "node test/browser/pictures.mjs",
     "test:hmr": "node test/browser/hmr.mjs",
     "test:package": "npm run build && node test/package.mjs",
     "site": "vite -c site/vite.config.ts",
@@ -20,7 +21,8 @@
     "bench:app": "node bench/app-size.mjs",
     "bench:static": "node bench/static-only.mjs",
     "bench:check": "node bench/check-1k.mjs",
-    "bench:sizes": "node bench/sizes.mjs"
+    "bench:sizes": "node bench/sizes.mjs",
+    "bench:components": "node bench/components.mjs"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",

@@ -5,11 +5,13 @@ import { useDrag } from "./drag";
 export interface SplitterOptions {
   /** Size of the fixed pane in pixels. */
   readonly size: number;
+  /** Where a double click or Enter puts it back. */
   readonly defaultSize: number;
   readonly min: number;
   readonly max: number;
   /** Which pane has the size. The other one takes the rest. */
   readonly fixed?: "start" | "end";
+  /** Side by side, or one above the other. */
   readonly direction?: "row" | "column";
   /** Least room for the other pane. */
   readonly rest?: number;

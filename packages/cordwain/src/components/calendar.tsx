@@ -22,7 +22,7 @@ interface Common extends Classes {
 }
 export type CalendarProps = Common &
   (
-    | { readonly range?: false; /** "2026-06-03". */ readonly value: Day | null; readonly onChange: (value: Day) => void }
+    | { /** Asks for a first and a last day. */ readonly range?: false; /** "2026-06-03". */ readonly value: Day | null; readonly onChange: (value: Day) => void }
     | { readonly range: true; readonly value: DayRange; readonly onChange: (value: DayRange) => void }
   );
 

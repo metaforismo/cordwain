@@ -11,6 +11,7 @@ export interface FilesOptions {
   readonly maxSize?: number | undefined;
   readonly many?: boolean;
   readonly disabled?: boolean;
+  /** Told the files that were accepted. */
   readonly onFiles: (files: readonly File[]) => void;
 }
 

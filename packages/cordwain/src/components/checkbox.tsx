@@ -23,7 +23,7 @@ export const checkBox = baseStyle({
 const hintLook = baseStyle({ display: "block", text: "caption", color: "ink-tertiary", mt: 1 });
 
 /** On or off, or for some of them: `mixed`. */
-export function Checkbox({ checked, onChange, mixed = false, children, hint, className, style, ...rest }: CheckProps & { readonly mixed?: boolean }) {
+export function Checkbox({ checked, onChange, mixed = false, children, hint, className, style, ...rest }: CheckProps & { /** On for some of what it stands for. */ readonly mixed?: boolean }) {
   const field = useField(rest);
   const on = checked || mixed;
   const invalid = field["aria-invalid"] ?? rest["aria-invalid"];

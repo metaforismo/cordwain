@@ -14,6 +14,7 @@ export interface DialogProps extends Classes {
   readonly children?: ReactNode;
   /** Buttons, the main one last. They stay in sight while the rest scrolls. */
   readonly footer?: ReactNode;
+  /** In pixels. A narrow screen makes it narrower. */
   readonly width?: number;
   /** False: only its own buttons close it, and there is no cross. */
   readonly dismissable?: boolean;
@@ -67,6 +68,7 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
 }
 
 export interface SheetProps extends Omit<DialogProps, "width" | "dismissable" | "alert"> {
+  /** The edge it comes from. */
   readonly side?: "bottom" | "start" | "end";
   /** Heights it rests at, as parts of the whole, smallest first. Only for a sheet from below. */
   readonly stops?: readonly number[];

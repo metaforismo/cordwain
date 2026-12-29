@@ -6,6 +6,7 @@ import { ariaKeys, Kbd } from "./kbd";
 import { panel } from "./look";
 
 export interface TooltipProps {
+  /** One line. */
   readonly text: ReactNode;
   readonly shortcut?: string | undefined;
   readonly placement?: Placement;
@@ -15,6 +16,7 @@ export interface TooltipProps {
   readonly children: (props: object) => ReactNode;
 }
 
+/** A few words about a control, for whoever stops at it with the mouse or the keyboard. */
 export function Tooltip({ text, shortcut, placement, isLabel = false, children }: TooltipProps) {
   const tip = useTooltip({ ...(placement && { placement }) });
   return (

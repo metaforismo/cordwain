@@ -20,8 +20,11 @@ const PADDING = 4;
 
 /** Only the rows in sight, for content of your own. No selection, no keys: for those there is `List`. */
 export function VirtualList({ count, rowHeight, render, label, className, style }: {
+  /** How many rows there are. */
   readonly count: number;
+  /** In pixels, for all or for each row. */
   readonly rowHeight: number | ((index: number) => number);
+  /** Draws one row. */
   readonly render: (index: number) => ReactNode;
   readonly label: string;
 } & Classes) {
@@ -42,9 +45,11 @@ const range = (from: number, to: number) => Array.from({ length: Math.max(0, to 
 export interface ListProps<T> extends Classes {
   readonly label: string;
   readonly items: readonly T[];
+  /** What makes an item this item and no other. */
   readonly itemKey: (item: T) => string;
   /** Plain text of a row: its name, and what typing looks for. */
   readonly itemLabel: (item: T) => string;
+  /** Items that cannot be chosen. */
   readonly isDisabled?: (item: T) => boolean;
   /** Key of the chosen row. */
   readonly selected: string | null;
@@ -53,6 +58,7 @@ export interface ListProps<T> extends Classes {
   readonly follow?: boolean;
   /** What a row shows. Default: its label. */
   readonly render?: (item: T, state: { readonly selected: boolean; readonly active: boolean }) => ReactNode;
+  /** In pixels, the same for all. */
   readonly rowHeight?: number;
   /** Shown when there is nothing. */
   readonly empty?: ReactNode;
@@ -102,14 +108,19 @@ export function List<T>({ label, items, itemKey, itemLabel, isDisabled, selected
 
 export interface TreeProps<T extends TreeNode> extends Classes {
   readonly label: string;
+  /** The outermost rows, each with its `children`. */
   readonly nodes: readonly T[];
+  /** The ids of the rows that are open. */
   readonly expanded: ReadonlySet<string>;
+  /** Told the ids of all open rows. */
   readonly onExpandedChange: (expanded: ReadonlySet<string>) => void;
   readonly selected: string | null;
   readonly onSelect: (node: T) => void;
+  /** Draws a row. Default: its label. */
   readonly render?: (node: T) => ReactNode;
   /** The row under the pointer, null when it leaves. */
   readonly onHover?: (node: T | null) => void;
+  /** In pixels, the same for all. */
   readonly rowHeight?: number;
 }
 

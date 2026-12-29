@@ -19,7 +19,7 @@ export const ariaKeys = (keys: string): string | undefined =>
 const never = () => () => undefined;
 
 /** Keys to press, in the signs of the machine: "Mod Shift K", or one after the other: "Mod J, then A". */
-export function Kbd({ keys, plain = false, className, style }: { readonly keys: string; /** Without the box, inside a menu. */ readonly plain?: boolean } & Classes) {
+export function Kbd({ keys, plain = false, className, style }: { /** Such as "Mod Shift K". */ readonly keys: string; /** Without the box, inside a menu. */ readonly plain?: boolean } & Classes) {
   // The server does not know the machine, so the first drawing is the same everywhere.
   const mac = useSyncExternalStore(never, isMac, () => false);
   const names = { ...BOTH, ...(mac ? MAC : OTHER) };

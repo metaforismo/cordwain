@@ -38,7 +38,7 @@ export function Carousel({ label, children, slide = "100%", gap = 12, className,
               <span key={i} onClick={() => go(i)} {...baseStyle({ display: "grid", placeItems: "center", h: 24, w: 18, shrink: 1, cursor: "pointer" })}>
                 <span {...(i === at ? baseStyle(sewn, { w: 15, h: "$width-seam" }) : baseStyle({ size: 3, r: "full", bg: "line-control", border: { default: 0, forcedColors: "2px solid ink" } }))} />
               </span>
-            )) : <span {...baseStyle({ text: "caption", color: "ink-secondary", fontVariantNumeric: "tabular-nums" })}>{at + 1} of {slides.length}</span>}
+            )) : <span {...baseStyle({ text: "caption", color: "ink-secondary", fontVariantNumeric: "tabular-nums" })}><bdi>{at + 1} of {slides.length}</bdi></span>}
           </div>
           <span role="status" {...hidden}>{`${at + 1} of ${slides.length}`}</span>
           <IconButton label="Previous" tooltip={false} disabled={ends.start} onClick={() => go(at - 1)}><StartIcon /></IconButton>
