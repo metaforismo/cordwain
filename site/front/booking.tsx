@@ -8,7 +8,7 @@ const BERTHS = [
 ];
 const FULL = ["2027-01-13", "2027-01-16", "2027-01-23"];
 const long = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-const money = (n: number) => `€ ${n}`;
+const money = (n: number) => `\u2066€ ${n}\u2069`;
 
 /** A berth for a night: the day, the bed, who sleeps in it, and what it costs. */
 export function Booking() {

@@ -13,14 +13,14 @@ const go = async (p, slug) => {
 };
 
 const GROUPS = [...readFileSync(new URL("../../site/tools/pages.ts", import.meta.url), "utf8").match(/GROUPS = \[([^;]*)\]/)[1].matchAll(/\["[a-z]+", "([^"]+)"\]/g)].map((m) => m[1]);
-/** Every part in every theme, in the way a person goes: from page to page, without a load. In thirds, so that one test stays short. */
-const groups = GROUPS.flatMap((group) => [0, 1, 2].map((third) => site(`the pages of "${group}" have names, roles and contrast in every theme, ${third + 1} of 3`, async (open) => {
+/** Every part in every theme, in the way a person goes: from page to page, without a load. In sixths, so that one test stays short. */
+const groups = GROUPS.flatMap((group) => [0, 1, 2, 3, 4, 5].map((sixth) => site(`the pages of "${group}" have names, roles and contrast in every theme, ${sixth + 1} of 6`, async (open) => {
   const p = await open("parts", { width: 1300, height: 900 });
   await settled(p);
   const all = await p.run((group) => [...document.querySelectorAll(`nav[aria-label="${group}"] a`)].map((a) => /([a-z-]+)\.html/.exec(a.getAttribute("href"))[1]), group);
   is(all.length > 2, true);
   const wrong = [];
-  for (const slug of all.filter((_, i) => i % 3 === third)) {
+  for (const slug of all.filter((_, i) => i % 6 === sixth)) {
     await wear(p, "light");
     await go(p, slug);
     await settled(p);
@@ -125,7 +125,7 @@ export const front = [
   site("the price of the booking follows what is chosen", async (open) => {
     const p = await open("", { width: 1280, height: 900 });
     await settled(p);
-    const price = () => p.run(() => [...document.querySelectorAll("strong, b, output, span, p")].map((e) => e.textContent).find((t) => /^€ \d+$/.test(t)));
+    const price = () => p.run(() => [...document.querySelectorAll("strong, b, output, span, p")].map((e) => e.textContent).find((t) => /^[\u2066]?€ \d+[\u2069]?$/.test(t)));
     await p.until(() => document.body.textContent.includes("€ 282"));
     await p.run(() => [...document.querySelectorAll("label, [role=radio]")].find((e) => e.textContent.startsWith("Couchette")).click());
     await p.until(() => document.body.textContent.includes("€ 142"));
@@ -143,3 +143,34 @@ export const front = [
     await p.until((rest) => Math.abs([...document.querySelectorAll("div")].findLast((d) => d.textContent === "Throw me").getBoundingClientRect().x - rest) < 1, rest);
   }),
 ];
+
+/** What is above the page is only there once it is opened: by its first button, its field, or a right click. */
+const OPENED = ["menu", "dialog", "alert-dialog", "sheet", "popover", "command-palette", "toaster", "select", "combobox", "date-picker", "date-range-picker", "color-field", "menubar", "tooltip", "context-menu", "navigation-menu"];
+export const opened = [0, 1, 2, 3].map((part) => site(`what opens has names, roles and contrast too, ${part + 1} of 4`, async (open) => {
+  const wrong = [];
+  for (const slug of OPENED.filter((_, i) => i % 4 === part)) {
+    const p = await open(slug, { width: 1300, height: 900 });
+    await settled(p);
+    await isShown(p, "css:section[aria-label=Example]");
+    const before = await p.run(() => document.querySelectorAll("*").length);
+    const spot = await p.run((slug) => {
+      const stage = document.querySelector("section[aria-label=Example] h2").parentElement.nextElementSibling;
+      const what = { "context-menu": "[tabindex], strong, h3", "color-field": "button", combobox: "input, button", "navigation-menu": "button" }[slug] ?? "button, [role=combobox]";
+      const r = stage.querySelector(what).getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }, slug);
+    await p.move(spot.x, spot.y, 2);
+    if (slug !== "tooltip") {
+      const button = slug === "context-menu" ? "right" : "left";
+      await p.down(button);
+      await p.up(button);
+    }
+    await p.until((before) => document.querySelectorAll("*").length > before, before);
+    for (const theme of ["light", "dark"]) {
+      await wear(p, theme);
+      await settled(p);
+      for (const fault of await faults(p)) wrong.push(`${slug}, ${theme}: ${fault}`);
+    }
+  }
+  is(wrong, []);
+}));

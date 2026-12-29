@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { is, isGone, isShown, log, test } from "./tools.mjs";
+import { alone, is, isGone, isShown, log, test } from "./tools.mjs";
 
 /**
  * Starts something, keeps the page busy for a while, and counts the different pictures that the screen showed in that
@@ -19,30 +19,31 @@ async function picturesWhileBusy(p, start, ...args) {
     (${start})(...args);
     requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
       const from = Date.now();
-      while (Date.now() - from < 400);
+      while (Date.now() - from < 490);
       done([from, Date.now()]);
     })));
   })`, ...args);
   await p.sleep(250);
   clearInterval(read);
   await p.cdp("Page.stopScreencast");
-  return new Set(frames.filter((f) => f.at > from + 10 && f.at < to - 5).map((f) => f.picture)).size;
+  // Pictures that were done before it got busy can still be on their way to the screen, so it counts a little later.
+  return new Set(frames.filter((f) => f.at > from + 100 && f.at < to - 5).map((f) => f.picture)).size;
 }
 const placeOf = (p, box) => p.run((box) => new DOMMatrix(getComputedStyle(document.querySelector(`[data-box=${box}]`)).transform).m41, box);
 
 export const motion = [
-  test("motion: a glide goes on while the page is busy", async (open) => {
+  alone("motion: a glide goes on while the page is busy", async (open) => {
     const p = await open("movers");
     const seen = await picturesWhileBusy(p, () => window.movers.glide.to(600, { duration: 1 }));
     // Twenty-four would be all of them. A shared machine draws fewer. What a script moves makes one at most.
     assert(seen >= 3, `${seen} pictures`);
   }),
-  test("motion: what a script moves stands still while the page is busy, so the others are counted rightly", async (open) => {
+  alone("motion: what a script moves stands still while the page is busy, so the others are counted rightly", async (open) => {
     const p = await open("movers");
     const seen = await picturesWhileBusy(p, () => window.movers.spring.to(600, { duration: 1 }));
     assert(seen <= 1, `${seen} pictures`);
   }),
-  test("motion: a sheet, a dialog and a menu go on while the page is busy", async (open) => {
+  alone("motion: a sheet, a dialog and a menu go on while the page is busy", async (open) => {
     for (const what of ["Sheet", "Dialog", "Menu"]) {
       const p = await open("moving", { width: 500, height: 400 });
       const seen = await picturesWhileBusy(p, (what) => {

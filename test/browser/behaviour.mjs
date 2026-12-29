@@ -394,6 +394,18 @@ export const sheet = [
     await p.until((to) => Math.abs(new DOMMatrix(getComputedStyle(document.querySelector("dialog")).transform).m42 - to) < 12, held - 60);
     await p.touch("touchEnd");
   }),
+  test("sheet: at rest it follows a finger whose first move is a long one", async (open) => {
+    const p = await open("dialog", { width: 390, height: 800, touch: true });
+    await p.tap("Stops");
+    await p.until(() => Boolean(document.querySelector("dialog")) && document.getAnimations().every((a) => a.playState !== "running"));
+    const at = () => p.run(() => new DOMMatrix(getComputedStyle(document.querySelector("dialog")).transform).m42);
+    const rest = await at();
+    await p.touch("touchStart", [{ x: 195, y: 785 }]);
+    await p.touch("touchMove", [{ x: 195, y: 735 }]);
+    await p.touch("touchMove", [{ x: 195, y: 725 }]);
+    await p.until((to) => Math.abs(new DOMMatrix(getComputedStyle(document.querySelector("dialog")).transform).m42 - to) < 4, rest - 60);
+    await p.touch("touchEnd");
+  }),
   test("sheet: two heights, and its content scrolls once it is up", async (open) => {
     const p = await open("dialog", { width: 390, height: 800, touch: true });
     await p.tap("Stops");

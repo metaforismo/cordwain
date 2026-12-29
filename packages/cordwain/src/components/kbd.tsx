@@ -30,7 +30,7 @@ export function Kbd({ keys, plain = false, className, style }: { /** Such as "Mo
       {strokes.map((stroke, i) => (
         <Fragment key={i}>
           {i > 0 && <span aria-hidden="true">then</span>}
-          <span aria-hidden="true" {...baseStyle({ display: "inline-flex", gap: mac ? 1 : 3 }, !plain && { px: 5, minW: 20, justifyContent: "center", py: 1, r: "xs", border: "line-strong", bg: "overlay", shadow: "lip", color: "ink-secondary" })}>
+          <span aria-hidden="true" dir="ltr" {...baseStyle({ display: "inline-flex", gap: mac ? 1 : 3 }, !plain && { px: 5, minW: 20, justifyContent: "center", py: 1, r: "xs", border: "line-strong", bg: "overlay", shadow: "lip", color: "ink-secondary" })}>
             {stroke.map((k, j) => (
               <span key={j}>{names[k]?.[0] ?? k}{!mac && j < stroke.length - 1 && "+"}</span>
             ))}

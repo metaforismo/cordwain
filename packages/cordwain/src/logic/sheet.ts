@@ -118,8 +118,9 @@ export function useSheet({ open, onClose, side, stops }: SheetOptions) {
         from.mode = canPull && e.cancelable ? "sheet" : "scroll";
         if (from.mode === "scroll") return;
         at().stop();
-        // What the finger went before it was clear what it wants is not made up for, or the sheet would jump.
-        start.current = at().value - (caught ? 0 : dy);
+        // The few pixels it took to see what the finger wants are not made up for, or the sheet would jump. No more than
+        // those: on a busy phone the first move can be a long one, and the sheet would stay behind the finger.
+        start.current = at().value - (caught ? 0 : Math.sign(dy) * Math.min(3, Math.abs(dy)));
       }
       e.preventDefault();
       speed.add(t.clientY, e.timeStamp);

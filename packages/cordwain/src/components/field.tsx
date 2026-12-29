@@ -37,7 +37,7 @@ export function Field({ label, hideLabel = false, hint, error, optional = false,
       <div {...(hideLabel ? hidden : baseStyle({ display: "flex", flexWrap: "wrap", alignItems: "baseline", gapX: 8, minW: 0 }))}>
         <label id={context.labelId} htmlFor={own} {...labelLook}>{label}</label>
         {optional && <span {...baseStyle({ text: "caption", color: "ink-tertiary" })}>Optional</span>}
-        {aside && <span {...baseStyle({ ms: "auto", text: "caption", color: "ink-tertiary" })}>{aside}</span>}
+        {aside && <span {...baseStyle({ ms: "auto", text: "caption", color: "ink-tertiary" })}><bdi>{aside}</bdi></span>}
       </div>
       <FieldContext value={context}>{rest.children !== undefined ? rest.children : <Text {...rest} />}</FieldContext>
       {hint && !error && <div id={`${own}h`} {...baseStyle({ text: "caption", color: "ink-tertiary", textWrap: "pretty" })}>{hint}</div>}

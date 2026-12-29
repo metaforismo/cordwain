@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 
 export const test = (name, run) => ({ name, run });
+/** Runs after all the others, by itself: for what is measured in time. */
+export const alone = (name, run) => ({ name, run, alone: true });
 export const is = assert.deepEqual;
 /** What the page noted since the last time. */
 export const log = (p) => p.run(() => window.log.splice(0));

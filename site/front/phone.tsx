@@ -3,7 +3,7 @@ import { Avatar, Button, Segmented, Slider, style, Switch } from "cordwain";
 
 /** Under a finger everything is larger. The kit does that by itself on a phone, and here the picture of one says it. */
 const TOUCH = {
-  "--ui-control-sm": "36px", "--ui-control-md": "44px", "--ui-control-lg": "50px", "--ui-control-box": "24px", "--ui-radius-sm": "9px", "--ui-radius-md": "11px",
+  "--ui-control-sm": "36px", "--ui-control-md": "44px", "--ui-control-lg": "50px", "--ui-control-box": "24px",
   "--ui-text-label-size": "15px", "--ui-text-label-line": "20px", "--ui-text-body-size": "16px", "--ui-text-body-line": "22px", "--ui-text-caption-size": "13px", "--ui-text-caption-line": "18px", "--ui-text-strong-size": "16px", "--ui-text-strong-line": "22px",
 } as CSSProperties;
 

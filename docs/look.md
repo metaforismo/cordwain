@@ -102,3 +102,13 @@ They are there to prove that a theme is another workshop and not another dye. Ne
 - `fair` is loud: a market stall. Thick black lines, flat colours, shadows cut from paper, a spring that overshoots, and a
   seam of short fat stitches.
 - `ledger` is severe: no corners, no shadow, almost no time. Black lines, one face, and an unbroken red line for where you are.
+
+## The site
+
+The front page is work, not a wall of parts: a booking, a desk at night, the settings of a phone, all of one railway that does not exist. Whoever comes can use them, then dye them. That says more than a sentence about themes, so there is no such sentence.
+
+- One subject for every example, so a reader learns it once. The words are ones a person on a night train would read.
+- A page starts with the part on its bench. The bench can be turned round and put into another theme, because that is what people fear will break.
+- Do and do not are pictures of the real part. They cannot be used, so nobody mistakes them for the example.
+- The code shown is cut out of the file that runs. It cannot be out of date.
+- Props are rows, not a table: on a phone a third column has room for one word.

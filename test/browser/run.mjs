@@ -23,10 +23,10 @@ const urls = Object.fromEntries(servers.map((s) => [s.kind, s.url]));
 // Both ways in one go share the servers and the browser, which take longer to start than most tests to run.
 const kinds = process.argv.includes("--both") ? ["dev", "built"] : [process.argv.includes("--built") ? "built" : "dev"];
 let failed = 0;
-const queue = kinds.flatMap((kind, i) => tests.filter((t) => !t.once || i === 0).map((test) => ({ ...test, kind })));
-const total = queue.length;
+const every = kinds.flatMap((kind, i) => tests.filter((t) => !t.once || i === 0).map((test) => ({ ...test, kind })));
+const total = every.length;
 
-async function worker() {
+async function worker(queue) {
   for (let test = queue.shift(); test; test = queue.shift()) {
     const pages = [];
     const open = async (fixture, options = {}) => {
@@ -50,7 +50,10 @@ async function worker() {
     await Promise.all(pages.map((p) => p.close().catch(() => undefined)));
   }
 }
-await Promise.all(Array.from({ length: 7 }, worker));
+const together = every.filter((t) => !t.alone);
+await Promise.all(Array.from({ length: 7 }, () => worker(together)));
+// What counts the pictures of a second needs the browser for itself.
+await worker(every.filter((t) => t.alone));
 console.log(`\n${total - failed} of ${total} passed`);
 await chrome.close();
 await Promise.all(servers.map((s) => s.close()));

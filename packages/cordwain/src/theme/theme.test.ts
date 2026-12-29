@@ -29,9 +29,9 @@ describe("our own themes", () => {
 });
 
 describe("a theme from one to three colours", () => {
-  test("any colour at all makes one that can be read", () => {
+  test.each([0, 0.2, 0.4, 0.6, 0.8, 1])("any colour as light as %p makes one that can be read", (l) => {
     const grounds: (Oklch | undefined)[] = [undefined, { l: 0.97, c: 0.03, h: 90 }, { l: 0.12, c: 0.05, h: 260 }, { l: 0.55, c: 0.1, h: 20 }];
-    for (let l = 0; l <= 1; l += 0.2) for (let h = 0; h < 360; h += 60) for (const c of [0, 0.1, 0.3]) for (const ground of grounds) {
+    for (let h = 0; h < 360; h += 60) for (const c of [0, 0.1, 0.3]) for (const ground of grounds) {
       const accent = { l, c, h };
       const made = makeTheme(ground ? [accent, { l: 0.6, c: 0.15, h: (h + 120) % 360 }, ground] : [accent]);
       for (const scheme of ["light", "dark"]) {
