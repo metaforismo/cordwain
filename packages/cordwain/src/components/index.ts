@@ -1,3 +1,8 @@
+export { Accordion, Collapsible, type AccordionItem, type AccordionProps, type CollapsibleProps } from "./accordion";
+export { Carousel, type CarouselProps } from "./carousel";
+export { Image, type ImageProps } from "./image";
+export { Grid, ScrollArea, Stack, type GridProps, type ScrollAreaProps, type StackProps } from "./layout";
+export { Markdown, type MarkdownProps } from "./markdown";
 export { AlertDialog, type AlertDialogProps } from "./alert-dialog";
 export { Breadcrumbs, type BreadcrumbsProps, type Crumb } from "./breadcrumbs";
 export { Button, type ButtonProps } from "./button";
@@ -34,6 +39,7 @@ export { List, Tree, VirtualList, type ListProps, type TreeProps } from "./list"
 export { Anchor, Link, LinkProvider, type AnchorProps, type LinkProps } from "./link";
 export { Menubar, type MenubarProps } from "./menubar";
 export { NavigationMenu, type NavigationItem, type NavigationMenuProps } from "./navigation-menu";
+export { Badge, Meter, Progress, Skeleton, Spinner, type BadgeProps, type MeterProps, type ProgressProps, type SkeletonProps, type SpinnerProps } from "./progress";
 export { Pagination, type PaginationProps } from "./pagination";
 export { Separator, type SeparatorProps } from "./separator";
 export { Stepper, type Step, type StepperProps } from "./stepper";

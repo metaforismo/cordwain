@@ -64,6 +64,8 @@ export const defaultConfig = {
     line: ["rgb(39 26 30 / .11)", "rgb(242 237 237 / .10)"],
     "line-strong": ["rgb(39 26 30 / .22)", "rgb(242 237 237 / .20)"],
     "line-control": ["#85797D", "#8E8285"],
+    /** Falls on what goes on behind an edge. */
+    shade: ["rgb(39 26 30 / .14)", "rgb(0 0 0 / .55)"],
     /** The leather: the one thing to do next, and whatever is switched on. */
     accent: ["#531C26", "#7A2C35"],
     "accent-hover": ["#6D2833", "#8D363F"],
@@ -152,6 +154,9 @@ export const defaultConfig = {
     spin: "to{rotate:1turn}",
     pulse: "50%{opacity:.45}",
     sew: "to{background-position-x:var(--sew)}",
+    /** A run of stitches goes along the seam. */
+    run: "from{clip-path:inset(0 100% 0 0)}50%{clip-path:inset(0 25% 0 25%)}to{clip-path:inset(0 0 0 100%)}",
+    appear: "from{opacity:0}",
   },
   screens: { sm: 640, md: 768, lg: 1024, xl: 1280 },
   themes: {},

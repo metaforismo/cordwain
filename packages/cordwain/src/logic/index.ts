@@ -1,5 +1,8 @@
 export { createTypeahead, isTyping, moveTo, nearest, plain, type Collection } from "./collection";
 export { useCombobox, type ComboboxOptions, type Load } from "./combobox";
+export { useCarousel } from "./carousel";
+export { headingKeys, useDisclosure } from "./disclosure";
+export { piecesOfText, readInline, readMarkdown, safeHref, type Block, type Inline } from "./markdown";
 export { useCalendar, type CalendarOptions, type DayRange } from "./calendar";
 export { addDays, addMonths, clampDay, dayOf, firstWeekday, pageLocale, readDay, today, weeksOf, type Day } from "./date";
 export { useDialog, useScrollLock, type DialogOptions } from "./dialog";

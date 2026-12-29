@@ -14,17 +14,18 @@ export interface IconProps {
 
 /** Makes an icon of the kit's own kind from a path on the 16 unit grid. `flip` turns it round where text runs from right to left. */
 export function makeIcon(paths: string, flip = false) {
-  return function Icon({ size = 16, label }: IconProps) {
-    return (
-      <svg
-        width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round"
-        role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}
-        {...(flip ? baseStyle(icon, { scale: { rtl: "-1 1" } }) : icon)}
-      >
-        <path d={paths} />
-      </svg>
-    );
+  return function Drawn(props: IconProps) {
+    return <Icon path={paths} flip={flip} {...props} />;
   };
+}
+
+/** An icon of your own on the same grid, for one place. For more than one, use `makeIcon`. */
+export function Icon({ path, flip = false, size = 16, label }: IconProps & { readonly path: string; readonly flip?: boolean }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} {...(flip ? baseStyle(icon, { scale: { rtl: "-1 1" } }) : icon)}>
+      <path d={path} />
+    </svg>
+  );
 }
 
 export const CheckIcon = /* @__PURE__ */ makeIcon("M3 8.4l3.4 3.4L13 4.6");
@@ -59,3 +60,5 @@ export const PinIcon = /* @__PURE__ */ makeIcon("M5.3 2.7h5.4M6.3 2.7v4L4.2 9.3h
 export const LinkOutIcon = /* @__PURE__ */ makeIcon("M6.5 3.5H3v9.5h9.5V9.5M9 2.8h4.2V7M13 3L7.3 8.7", true);
 export const ArrowUpIcon = /* @__PURE__ */ makeIcon("M8 13.3V3M4 7l4-4 4 4");
 export const ArrowDownIcon = /* @__PURE__ */ makeIcon("M8 2.7V13M4 9l4 4 4-4");
+export const ImageIcon = /* @__PURE__ */ makeIcon("M2.5 3h11v10h-11zM2.5 11l3.3-3.4 2.6 2.6 1.6-1.6 3.5 3.4M10.6 6.3h.1");
+export const CopyIcon = /* @__PURE__ */ makeIcon("M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3");
