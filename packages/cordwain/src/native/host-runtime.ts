@@ -77,7 +77,47 @@ export interface DecodedHostBundle {
   readonly tables: ReadonlyMap<number, DecodedHostTable>;
 }
 
-const textDecoder = new TextDecoder("utf-8", { fatal: true });
+/** Pure-JS strict UTF-8 decoder (works identically in bare Hermes without TextDecoder). */
+function decodeUtf8(bytes: Uint8Array): string {
+  let out = "";
+  let i = 0;
+  while (i < bytes.length) {
+    const b0 = bytes[i++]!;
+    if (b0 < 0x80) {
+      out += String.fromCharCode(b0);
+    } else if ((b0 & 0xe0) === 0xc0) {
+      if (i >= bytes.length) throw new Error("CWHT invalid UTF-8 sequence.");
+      const b1 = bytes[i++]!;
+      if ((b1 & 0xc0) !== 0x80) throw new Error("CWHT invalid UTF-8 continuation.");
+      const cp = ((b0 & 0x1f) << 6) | (b1 & 0x3f);
+      if (cp < 0x80) throw new Error("CWHT overlong UTF-8 sequence.");
+      out += String.fromCharCode(cp);
+    } else if ((b0 & 0xf0) === 0xe0) {
+      if (i + 1 >= bytes.length) throw new Error("CWHT invalid UTF-8 sequence.");
+      const b1 = bytes[i++]!;
+      const b2 = bytes[i++]!;
+      if ((b1 & 0xc0) !== 0x80 || (b2 & 0xc0) !== 0x80) throw new Error("CWHT invalid UTF-8 continuation.");
+      const cp = ((b0 & 0x0f) << 12) | ((b1 & 0x3f) << 6) | (b2 & 0x3f);
+      if (cp < 0x800 || (cp >= 0xd800 && cp <= 0xdfff)) throw new Error("CWHT invalid UTF-8 code point.");
+      out += String.fromCharCode(cp);
+    } else if ((b0 & 0xf8) === 0xf0) {
+      if (i + 2 >= bytes.length) throw new Error("CWHT invalid UTF-8 sequence.");
+      const b1 = bytes[i++]!;
+      const b2 = bytes[i++]!;
+      const b3 = bytes[i++]!;
+      if ((b1 & 0xc0) !== 0x80 || (b2 & 0xc0) !== 0x80 || (b3 & 0xc0) !== 0x80) {
+        throw new Error("CWHT invalid UTF-8 continuation.");
+      }
+      const cp = ((b0 & 0x07) << 18) | ((b1 & 0x3f) << 12) | ((b2 & 0x3f) << 6) | (b3 & 0x3f);
+      if (cp < 0x10000 || cp > 0x10ffff) throw new Error("CWHT invalid UTF-8 code point.");
+      const sub = cp - 0x10000;
+      out += String.fromCharCode(0xd800 + (sub >> 10), 0xdc00 + (sub & 0x3ff));
+    } else {
+      throw new Error("CWHT invalid UTF-8 lead byte.");
+    }
+  }
+  return out;
+}
 
 const B64_LOOKUP = (() => {
   const table = new Int16Array(128).fill(-1);
@@ -175,7 +215,7 @@ export function decodeHostBundle(input: Uint8Array | string): DecodedHostBundle 
     const nameLen = view.getUint8(cursor + 3);
     cursor += 4;
     if (cursor + nameLen > bytes.byteLength) throw new Error("CWHT truncated theme name.");
-    const name = textDecoder.decode(bytes.subarray(cursor, cursor + nameLen));
+    const name = decodeUtf8(bytes.subarray(cursor, cursor + nameLen));
     cursor += nameLen;
     while (cursor % 4 !== 0) cursor++;
     themes.push({ themeId, scheme: schemeByte === 1 ? "dark" : "light", name });
