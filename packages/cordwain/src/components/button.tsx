@@ -38,7 +38,7 @@ const SIZES = {
   // Small to look at, still large enough for a finger.
   sm: baseStyle({ minH: "sm", py: 3, px: 10, r: "sm", gap: 6, "::before": { content: '""', position: "absolute", insetX: 0, insetY: { default: 0, touch: -5 } } }),
   md: baseStyle({ minH: "md", py: 5, px: 14, r: "md", gap: 7 }),
-  lg: baseStyle({ minH: "lg", py: 8, px: 20, r: "calc($radius-md + 2px)", gap: 8, fontSize: "calc($text-label-size + 1.5px)" }),
+  lg: baseStyle({ minH: "lg", py: 8, px: 20, r: "calc($radius-md * 1.2)", gap: 8, fontSize: "calc($text-label-size + 1.5px)" }),
 };
 const base = baseStyle({
   position: "relative", display: "inline-flex", alignItems: "center", justifyContent: "center", shrink: 0, minW: "hit", maxW: "100%", m: 0,

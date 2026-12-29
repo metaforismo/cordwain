@@ -29,7 +29,7 @@ async function picture({ sheet, theme, press }) {
   await page.until(() => document.querySelector("#root")?.childElementCount > 0).catch((e) => { throw new Error(`${name} drew nothing: ${page.errors.join(" | ").slice(0, 1500) || e.message}`); });
   await force(page);
   if (press) {
-    await page.click(`css:#${press}`);
+    await page.click(`css:#${press},[aria-label^="${press}"]`);
     await page.sleep(500);
     await page.shot(join(out, `${name}.png`));
   } else {

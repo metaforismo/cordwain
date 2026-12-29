@@ -97,11 +97,11 @@ export function InputGroup({ start, end, children, disabled = false, invalid, cl
         e.preventDefault();
         e.currentTarget.querySelector<HTMLElement>("input,textarea")?.focus();
       }}
-      {...baseStyle(well, { display: "flex", alignItems: "center", gap: 8, minW: 0, w: "100%", h: "md", ps: 11, pe: end ? 4 : 11, cursor: disabled ? "not-allowed" : "text", opacity: disabled ? 0.5 : undefined }, { className, style })}
+      {...baseStyle(well, { display: "flex", alignItems: "center", gap: 8, minW: 0, w: "100%", h: "md", ps: 11, pe: end === undefined || typeof end === "string" ? 11 : 4, cursor: disabled ? "not-allowed" : "text", opacity: disabled ? 0.5 : undefined }, { className, style })}
     >
-      {start !== undefined && <span {...side}>{start}</span>}
+      {start !== undefined && <span dir="auto" {...side}>{start}</span>}
       <Grouped value>{children}</Grouped>
-      {end !== undefined && <span {...side}>{end}</span>}
+      {end !== undefined && <span dir="auto" {...side}>{end}</span>}
     </div>
   );
 }

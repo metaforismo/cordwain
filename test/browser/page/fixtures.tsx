@@ -3,8 +3,9 @@ import {
   Button, Checkbox, closeToast, CommandPalette, ContextMenu, Dialog, Field, IconButton, List, Menu, NumberField, Popover, Segmented, Select, setTheme, Sheet, Slider, Splitter, style, Switch,
   Tabs, Theme, toast, Toaster, Tooltip, Tree, useTheme, VirtualList, type MenuItem, type TreeNode,
 } from "cordwain";
+import { FORMS } from "./forms";
+import { log } from "./log";
 
-const log = (...what: unknown[]) => (window as unknown as { log: string[] }).log.push(what.join(" "));
 
 const MENU: readonly MenuItem[] = [
   { label: "Rename", onSelect: () => log("rename") },
@@ -222,4 +223,5 @@ function Styles() {
 
 export const FIXTURES: Readonly<Record<string, ComponentType>> = {
   menu: Menus, select: Selects, number: Numbers, dialog: Dialogs, popover: Popovers, choice: Choices, field: Fields, list: Lists, palette: Palette, toast: Toasts, splitter: Splitters, theme: Themes, styles: Styles,
+  ...FORMS,
 };

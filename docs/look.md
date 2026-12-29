@@ -81,5 +81,5 @@ reduced motion everything is in its place at once.
 They are there to prove that a theme is another workshop and not another dye. Neither changes a component.
 
 - `fair` is loud: a market stall. Thick black lines, flat colours, shadows cut from paper, a spring that overshoots, and a
-  seam of round dots.
+  seam of short fat stitches.
 - `ledger` is severe: no corners, no shadow, almost no time. Black lines, one face, and an unbroken red line for where you are.

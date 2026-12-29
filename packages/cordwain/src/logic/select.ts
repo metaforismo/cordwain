@@ -15,15 +15,19 @@ export interface Option<V extends string | number = string> {
   readonly group?: string;
 }
 
-export interface SelectOptions<V extends string | number> {
+export type SelectOptions<V extends string | number> = {
   readonly options: readonly Option<V>[];
-  readonly value: V | null;
-  readonly onChange: (value: V) => void;
   readonly disabled?: boolean;
-}
+} & (
+  | { /** Any number of them. The list stays open. */ readonly many: true; readonly value: readonly V[]; readonly onChange: (value: readonly V[]) => void }
+  | { readonly many?: false; readonly value: V | null; readonly onChange: (value: V) => void }
+);
 
 /** A button that shows the choice, and a list to make it. The focus stays on the button. */
-export function useSelect<V extends string | number>({ options, value, onChange, disabled = false }: SelectOptions<V>) {
+export function useSelect<V extends string | number>(props: SelectOptions<V>) {
+  const { options, disabled = false } = props;
+  const isOn = (v: V) => (props.many ? props.value.includes(v) : props.value === v);
+  const first = options.findIndex((o) => isOn(o.value));
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const rows = useRef(new Map<number, HTMLElement>());
@@ -37,21 +41,28 @@ export function useSelect<V extends string | number>({ options, value, onChange,
     count: options.length,
     isDisabled: (i) => options[i]?.disabled ?? false,
     labelOf: (i) => options[i]?.label ?? "",
-    selected: options.findIndex((o) => o.value === value),
+    selected: props.many ? -1 : first,
     loop: false,
     reveal: (i) => rows.current.get(i)?.scrollIntoView({ block: "nearest" }),
     onSelect: (i) => {
       const option = options[i];
+      if (!option) return;
+      if (props.many) {
+        // In the order of the list, whatever the order of the choosing.
+        const chosen = new Set(props.value);
+        if (!chosen.delete(option.value)) chosen.add(option.value);
+        props.onChange(options.filter((o) => chosen.has(o.value)).map((o) => o.value));
+        return;
+      }
       close("select");
-      if (option && option.value !== value) onChange(option.value);
+      if (option.value !== props.value) props.onChange(option.value);
     },
   });
   const panel = usePanel({
     open, anchor: button, onClose: close, placement: { matchWidth: true, gap: 4 },
     onEnter: () => {
-      const at = options.findIndex((o) => o.value === value);
-      list.setActive(at >= 0 ? at : options.findIndex((o) => !o.disabled));
-      rows.current.get(at)?.scrollIntoView({ block: "center" });
+      list.setActive(first >= 0 ? first : options.findIndex((o) => !o.disabled));
+      rows.current.get(first)?.scrollIntoView({ block: "center" });
     },
   });
   const buttonProps = {
@@ -77,7 +88,7 @@ export function useSelect<V extends string | number>({ options, value, onChange,
     onKeyDown(e: KeyboardEvent<HTMLElement>) {
       if (open) {
         // Tab keeps what is highlighted, as a native list does, and goes on to the next field.
-        if (e.key === "Tab") list.choose(list.active);
+        if (e.key === "Tab") props.many ? close("outside") : list.choose(list.active);
         else list.onKey(e);
       } else if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " ") {
         e.preventDefault();
@@ -90,6 +101,7 @@ export function useSelect<V extends string | number>({ options, value, onChange,
   } as const;
   const optionProps = (index: number) => ({
     ...list.rowProps(index),
+    "aria-selected": options[index] ? isOn(options[index].value) : false,
     ref: (el: HTMLElement | null) => {
       if (el) rows.current.set(index, el);
       else rows.current.delete(index);
@@ -104,7 +116,7 @@ export function useSelect<V extends string | number>({ options, value, onChange,
   });
   return {
     open, mounted: panel.mounted, buttonProps, optionProps, active: list.active, labelId,
-    listProps: { ...panel.props, ...list.listProps },
-    selected: options.find((o) => o.value === value) ?? null,
+    listProps: { ...panel.props, ...list.listProps, "aria-multiselectable": props.many || undefined },
+    selected: options.filter((o) => isOn(o.value)),
   };
 }

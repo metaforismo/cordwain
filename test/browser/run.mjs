@@ -4,13 +4,14 @@ import react from "@vitejs/plugin-react";
 import { launch } from "./chrome.mjs";
 import { startServer } from "./server.mjs";
 import * as behaviour from "./behaviour.mjs";
+import * as forms from "./forms.mjs";
 import * as styles from "./styles.mjs";
 
 const wanted = (process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "").toLowerCase().split("|");
 const servers = await Promise.all(["dev", "built", "runtime"].map((kind) => startServer(kind, { createServer, react })));
 const urls = Object.fromEntries(servers.map((s) => [s.kind, s.url]));
 const chrome = await launch();
-const tests = [...Object.values(behaviour), ...Object.values(styles)].flat().filter((t) => wanted.some((w) => t.name.toLowerCase().includes(w)));
+const tests = [...Object.values(behaviour), ...Object.values(forms), ...Object.values(styles)].flat().filter((t) => wanted.some((w) => t.name.toLowerCase().includes(w)));
 const kind = process.argv.includes("--built") ? "built" : "dev";
 let failed = 0;
 const queue = [...tests];

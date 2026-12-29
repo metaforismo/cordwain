@@ -20,7 +20,7 @@ export const pricked = baseStyle({ backgroundImage: "radial-gradient(circle, $li
 /** The panel of menus, lists and popovers. It appears where it was asked for, and leaves quickly. */
 export const panel = baseStyle({
   display: { default: "none", open: "block" }, position: "fixed", inset: "auto", m: 0, p: 5, minW: 0, maxW: "min(420px, calc(100vw - 16px))",
-  bg: "overlay", color: "ink", border: "line-strong", r: "calc($radius-sm + 5px)", shadow: "float",
+  bg: "overlay", color: "ink", border: "line-strong", r: "calc($radius-sm * 1.7)", shadow: "float",
   // A child of whatever opened it, so nothing of that may shine through.
   text: "body", font: "ui", textAlign: "start", whiteSpace: "normal", letterSpacing: "normal", textTransform: "none", cursor: "default", userSelect: "none",
   overflowX: "hidden", overflowY: "auto", overscrollBehavior: "contain",
