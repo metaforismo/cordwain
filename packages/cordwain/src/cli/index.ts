@@ -9,12 +9,13 @@ import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defaultConfig, type Config } from "../style/config";
 import { findRelativeImports, formatDiagnostics, resolveLocalFile } from "../compiler/session";
-import { getWasmCompiler, type Diagnostic } from "../compiler/wasm";
+import { getWasmCompiler, type CompileTarget, type Diagnostic } from "../compiler/wasm";
 
 const HELP = `Cordwain compiler CLI
 
-  cordwain check [paths...] [--json] [--fix] [--config file.json] [--target web|native]
-  cordwain explain <file>:<line>[:<col>] [--json] [--ir] [--config file.json] [--target web|native]
+  cordwain check [paths...] [--json] [--fix] [--config file.json] [--target web|native|ios|android|host]
+  cordwain explain <file>:<line>[:<col>] [--json] [--ir] [--config file.json] [--target web|native|ios|android|host]
+  cordwain matrix [--json]
 `;
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -89,7 +90,7 @@ function runCheckWasm(args: readonly string[]): number {
   let jsonMode = false;
   let fixMode = false;
   let configPath: string | undefined;
-  let target: "web" | "native" = "web";
+  let target: CompileTarget = "web";
   const sources = ["cordwain", "cordwain/style"];
   const paths: string[] = [];
 
@@ -98,7 +99,7 @@ function runCheckWasm(args: readonly string[]): number {
     if (arg === "--json") jsonMode = true;
     else if (arg === "--fix") fixMode = true;
     else if (arg === "--config") configPath = args[++i];
-    else if (arg === "--target") target = (args[++i] ?? "web") as "web" | "native";
+    else if (arg === "--target") target = (args[++i] ?? "web") as CompileTarget;
     else if (arg === "--source") {
       const s = args[++i];
       if (s) sources.push(s);
@@ -189,7 +190,7 @@ function runExplainWasm(args: readonly string[]): number {
   let jsonMode = false;
   let irMode = false;
   let configPath: string | undefined;
-  let target: "web" | "native" = "web";
+  let target: CompileTarget = "web";
   const sources = ["cordwain", "cordwain/style"];
   let locArg: string | undefined;
 
@@ -198,7 +199,7 @@ function runExplainWasm(args: readonly string[]): number {
     if (arg === "--json") jsonMode = true;
     else if (arg === "--ir") irMode = true;
     else if (arg === "--config") configPath = args[++i];
-    else if (arg === "--target") target = (args[++i] ?? "web") as "web" | "native";
+    else if (arg === "--target") target = (args[++i] ?? "web") as CompileTarget;
     else if (arg === "--source") {
       const s = args[++i];
       if (s) sources.push(s);
@@ -270,6 +271,10 @@ export function runCli(argv: readonly string[]): number {
   const [cmd, ...rest] = argv;
   if (cmd === "check") return runCheckWasm(rest);
   if (cmd === "explain") return runExplainWasm(rest);
+  if (cmd === "matrix") {
+    process.stdout.write(`${getWasmCompiler().platformMatrixJson()}\n`);
+    return 0;
+  }
   process.stderr.write(`Unknown command "${cmd}".\n\n${HELP}`);
   return 2;
 }

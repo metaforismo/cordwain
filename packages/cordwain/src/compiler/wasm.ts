@@ -49,9 +49,37 @@ export interface SourceMap {
   readonly mappings: string;
 }
 
+export interface HostBundleManifest {
+  readonly format: "CWHT";
+  readonly version: number;
+  readonly byteLength: number;
+  readonly binaryBase64: string;
+  readonly themes: readonly { readonly id: number; readonly scheme: number; readonly name: string }[];
+  readonly tables: readonly {
+    readonly tableId: number;
+    readonly name: string;
+    readonly deps: number;
+    readonly flags: number;
+    readonly baseRecordCount: number;
+    readonly variantCount: number;
+  }[];
+}
+
+export interface PlatformMatrix {
+  readonly version: number;
+  readonly targets: readonly string[];
+  readonly properties: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  readonly conditions: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  readonly pseudoElements: Readonly<Record<string, Readonly<Record<string, string>>>>;
+}
+
+export type CompileTarget = "web" | "native" | "ios" | "android" | "host";
+
 export interface CompileResult {
   readonly edits: readonly Edit[];
   readonly atoms: readonly Atom[];
+  readonly nativeTables?: Readonly<Record<string, unknown>>;
+  readonly hostBundle?: HostBundleManifest;
   readonly keyframes: readonly KeyframeRecord[];
   readonly problems: readonly Diagnostic[];
   readonly helpers: readonly ("merge" | "dyn" | "is")[];
@@ -82,7 +110,7 @@ export interface CompileRequest {
   readonly configId?: number;
   readonly config?: Config;
   readonly sources?: readonly string[];
-  readonly target?: "web" | "native" | "ios" | "android";
+  readonly target?: CompileTarget;
   readonly dev?: boolean;
   readonly sourceAttributes?: boolean;
   readonly root?: string;
@@ -106,6 +134,7 @@ interface WasmExports {
   readonly explain_module: (ptr: number, len: number) => number;
   readonly extract_module_exports: (ptr: number, len: number) => number;
   readonly print_stylesheet: (ptr: number, len: number) => number;
+  readonly platform_matrix: () => number;
 }
 
 const encoder = new TextEncoder();
@@ -207,7 +236,7 @@ export class WasmCompiler {
     readonly config?: Config;
     readonly configId?: number;
     readonly sources?: readonly string[];
-    readonly target?: "web" | "native" | "ios" | "android";
+    readonly target?: CompileTarget;
     readonly externals?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   }): ExplainResult {
     const configId = req.configId ?? (req.config ? this.registerConfig(req.config) : 0);
@@ -250,6 +279,18 @@ export class WasmCompiler {
     const parsed = JSON.parse(this.readAndFree(resPtr)) as { readonly css?: string; readonly error?: string };
     if (parsed.error) throw new Error(parsed.error);
     return parsed.css ?? "";
+  }
+
+  /** Returns the compiler-generated platform capability matrix JSON object. */
+  platformMatrix(): PlatformMatrix {
+    const resPtr = this.exports.platform_matrix();
+    return JSON.parse(this.readAndFree(resPtr)) as PlatformMatrix;
+  }
+
+  /** Returns the raw deterministic platform capability matrix JSON string. */
+  platformMatrixJson(): string {
+    const resPtr = this.exports.platform_matrix();
+    return this.readAndFree(resPtr);
   }
 }
 

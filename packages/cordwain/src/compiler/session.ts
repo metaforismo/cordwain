@@ -10,19 +10,29 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Atom } from "../style/atoms";
 import { defaultConfig, type Config } from "../style/config";
-import { getWasmCompiler, type CompileResult, type Diagnostic, type KeyframeRecord, type WasmCompiler } from "./wasm";
+import {
+  getWasmCompiler,
+  type CompileResult,
+  type CompileTarget,
+  type Diagnostic,
+  type KeyframeRecord,
+  type WasmCompiler,
+} from "./wasm";
 
 export interface SessionOptions {
   readonly config?: Config;
   readonly configFile?: string;
   readonly sources?: readonly string[];
-  readonly target?: "web" | "native" | "ios" | "android";
+  readonly target?: CompileTarget;
   readonly tokens?: boolean;
   readonly sourceAttributes?: boolean;
   readonly root?: string;
   readonly helpersImport?: string;
   readonly insertImport?: string;
   readonly wasmPath?: string;
+  /** Monorepo search roots (`watchFolders` / `nodeModulesPaths`) for workspace constant resolution. */
+  readonly watchFolders?: readonly string[];
+  readonly extraNodeModules?: Readonly<Record<string, string>>;
 }
 
 interface ModuleRecord {
@@ -85,12 +95,16 @@ export function resolveLocalFile(fromFile: string, specifier: string): string | 
   return null;
 }
 
-export function findRelativeImports(code: string): string[] {
+export function findImports(code: string): string[] {
   const specs = new Set<string>();
-  for (const m of code.matchAll(/\b(?:from|import)\s*["'](\.[^"']+)["']/g)) {
+  for (const m of code.matchAll(/\b(?:from|import)\s*["']([^"']+)["']/g)) {
     if (m[1]) specs.add(m[1]);
   }
   return [...specs];
+}
+
+export function findRelativeImports(code: string): string[] {
+  return findImports(code).filter((s) => s.startsWith("."));
 }
 
 export function formatDiagnostics(file: string, code: string, diagnostics: readonly Diagnostic[]): string {
@@ -126,12 +140,14 @@ export class CompilerSession {
   private configHash: string;
   private configFile: string | undefined;
   private readonly extraSources: readonly string[];
-  private readonly target: "web" | "native" | "ios" | "android";
+  private readonly target: CompileTarget;
   private readonly tokens: boolean;
   private readonly sourceAttributes: boolean;
   private root: string;
   private readonly helpersImport: string;
   private readonly insertImport: string;
+  private readonly watchFolders: readonly string[];
+  private readonly extraNodeModules: Readonly<Record<string, string>>;
 
   /** Own source folders so relative imports inside cordwain workspace resolve cleanly as Cordwain sources. */
   private readonly ownStyleDir: string;
@@ -139,7 +155,7 @@ export class CompilerSession {
 
   private readonly modules = new Map<string, ModuleRecord>();
   private readonly exportsCache = new Map<string, ExportRecord>();
-  /** Resolved dependency file -> set of importer files that read a constant from it. */
+  /** Resolved dependency file -> set of importer module keys that read a constant from it. */
   private readonly reverseDeps = new Map<string, Set<string>>();
   /** Count of actual WASM compile invocations (exposed for incremental invalidation tests). */
   public compileCount = 0;
@@ -157,8 +173,58 @@ export class CompilerSession {
     this.root = options.root ?? "";
     this.helpersImport = options.helpersImport ?? "virtual:cordwain/helpers";
     this.insertImport = options.insertImport ?? "virtual:cordwain/insert";
+    this.watchFolders = (options.watchFolders ?? []).map((f) => realPath(f));
+    this.extraNodeModules = options.extraNodeModules ?? {};
     this.ownStyleDir = realPath(resolve(here, "../style"));
     this.ownPkgDir = realPath(resolve(here, ".."));
+  }
+
+  /** Resolves a relative or monorepo workspace specifier to a local source file path. */
+  resolveImportFile(fromFile: string, specifier: string): string | null {
+    if (specifier.startsWith(".")) return resolveLocalFile(fromFile, specifier);
+    if (specifier.startsWith("node:") || specifier === "react" || specifier === "react-native" || specifier.startsWith("cordwain")) {
+      return null;
+    }
+    // Check explicit extraNodeModules mapping (Metro monorepo convention)
+    for (const [pkg, targetDir] of Object.entries(this.extraNodeModules)) {
+      if (specifier === pkg || specifier.startsWith(`${pkg}/`)) {
+        const sub = specifier === pkg ? "" : specifier.slice(pkg.length + 1);
+        const found = resolveLocalFile(join(targetDir, "__entry.ts"), sub ? `./${sub}` : "./index");
+        if (found) return found;
+        const pkgJson = join(targetDir, "package.json");
+        if (!sub && existsSync(pkgJson)) {
+          try {
+            const parsed = JSON.parse(readFileSync(pkgJson, "utf8")) as { readonly main?: string; readonly module?: string; readonly source?: string };
+            const entry = parsed.source ?? parsed.module ?? parsed.main;
+            if (entry) {
+              const resolved = resolveLocalFile(pkgJson, entry.startsWith(".") ? entry : `./${entry}`);
+              if (resolved) return resolved;
+            }
+          } catch {
+            // ignore malformed package.json
+          }
+        }
+      }
+    }
+    // Check watchFolders / monorepo packages/* directories
+    for (const folder of this.watchFolders) {
+      const direct = join(folder, specifier);
+      const fromDirect = resolveLocalFile(join(direct, "__entry.ts"), "./index");
+      if (fromDirect) return fromDirect;
+      const nmPath = join(folder, "node_modules", specifier);
+      const pkgJson = join(nmPath, "package.json");
+      if (existsSync(pkgJson)) {
+        try {
+          const parsed = JSON.parse(readFileSync(pkgJson, "utf8")) as { readonly main?: string; readonly module?: string; readonly source?: string };
+          const entry = parsed.source ?? parsed.module ?? parsed.main ?? "index.ts";
+          const resolved = resolveLocalFile(pkgJson, entry.startsWith(".") ? entry : `./${entry}`);
+          if (resolved) return resolved;
+        } catch {
+          // ignore
+        }
+      }
+    }
+    return null;
   }
 
   setRoot(root: string): void {
@@ -230,7 +296,7 @@ export class CompilerSession {
     const cached = this.exportsCache.get(resolvedFile);
     if (cached && cached.sourceHash === sourceHash) return cached;
 
-    const specs = findRelativeImports(code);
+    const specs = findImports(code);
     const nestedExternals: Record<string, Record<string, unknown>> = {};
     const extraCordwainSources = this.sourcesForFile(resolvedFile);
     for (const s of specs) {
@@ -238,7 +304,7 @@ export class CompilerSession {
         extraCordwainSources.push(s);
         continue;
       }
-      const target = resolveLocalFile(resolvedFile, s);
+      const target = this.resolveImportFile(resolvedFile, s);
       if (target && target !== resolvedFile) {
         const sub = this.readExports(target, depth + 1);
         if (Object.keys(sub.constants).length) nestedExternals[s] = { ...sub.constants };
@@ -264,6 +330,15 @@ export class CompilerSession {
     return rec;
   }
 
+  private moduleKey(cleanFile: string, target: CompileTarget): string {
+    return target === this.target ? cleanFile : `${target}::${cleanFile}`;
+  }
+
+  private stripModuleKey(key: string): string {
+    const idx = key.indexOf("::");
+    return idx >= 0 ? key.slice(idx + 2) : key;
+  }
+
   /**
    * Notifies the session that a file on disk changed (HMR / watch).
    * Re-extracts its exported constants and returns ONLY the importer module IDs
@@ -272,7 +347,7 @@ export class CompilerSession {
   invalidateFile(changedFile: string): string[] {
     const clean = realPath(changedFile.split("?")[0]!);
     if (this.configFile && clean === this.configFile) {
-      return [...this.modules.keys()];
+      return [...new Set([...this.modules.keys()].map((k) => this.stripModuleKey(k)))];
     }
 
     const prevExports = this.exportsCache.get(clean);
@@ -281,9 +356,9 @@ export class CompilerSession {
     if (!importers || importers.size === 0) return [];
 
     const nextExports = existsSync(clean) ? this.readExports(clean) : { sourceHash: "", constants: {}, starReexports: [] };
-    const affected: string[] = [];
-    for (const importer of importers) {
-      const mod = this.modules.get(importer);
+    const affected = new Set<string>();
+    for (const importerKey of importers) {
+      const mod = this.modules.get(importerKey);
       const readNames = mod?.deps.get(clean);
       if (!readNames || readNames.size === 0) continue;
       let changed = false;
@@ -295,51 +370,69 @@ export class CompilerSession {
           break;
         }
       }
-      if (changed) affected.push(importer);
+      if (changed) affected.add(this.stripModuleKey(importerKey));
     }
-    return affected;
+    return [...affected];
   }
 
   /** Removes a deleted/unloaded module so none of its CSS rules linger. */
   removeModule(id: string): void {
     const clean = realPath(id.split("?")[0]!);
-    const prev = this.modules.get(clean);
-    if (prev) {
-      for (const depFile of prev.deps.keys()) {
-        this.reverseDeps.get(depFile)?.delete(clean);
+    for (const key of [...this.modules.keys()]) {
+      if (this.stripModuleKey(key) !== clean) continue;
+      const prev = this.modules.get(key);
+      if (prev) {
+        for (const depFile of prev.deps.keys()) {
+          this.reverseDeps.get(depFile)?.delete(key);
+        }
+        this.modules.delete(key);
       }
-      this.modules.delete(clean);
     }
   }
 
   /** Computes a deterministic cache key for Metro or external persistent caches. */
-  cacheKey(file: string, code: string): string {
+  cacheKey(file: string, code: string, target: CompileTarget = this.target): string {
     const clean = realPath(file.split("?")[0]!);
-    const specs = findRelativeImports(code);
+    const modKey = this.moduleKey(clean, target);
+    const existing = this.modules.get(modKey);
+    const configFileHash = this.configFile && existsSync(this.configFile) ? sha1(readFileSync(this.configFile, "utf8")) : "";
     const depHashes: string[] = [];
-    for (const s of specs.sort()) {
-      const target = resolveLocalFile(clean, s);
-      if (target) depHashes.push(`${s}=${this.readExports(target).sourceHash}`);
+    if (existing) {
+      // Exact read-constant values only: editing an unused export in tokens.ts does NOT bust the cache key!
+      for (const [depFile, names] of [...existing.deps.entries()].sort(([a], [b]) => (a < b ? -1 : 1))) {
+        const ex = this.readExports(depFile);
+        for (const n of [...names].sort()) {
+          depHashes.push(`${depFile}#${n}=${stableJson(ex.constants[n])}`);
+        }
+      }
+    } else {
+      const specs = findImports(code);
+      for (const s of specs.sort()) {
+        const depPath = this.resolveImportFile(clean, s);
+        if (depPath) depHashes.push(`${s}=${this.readExports(depPath).sourceHash}`);
+      }
     }
-    return sha1(`${this.configHash}|${sha1(code)}|${depHashes.join(",")}`);
+    return sha1(`abi${this.wasm.abiVersion()}|${target}|${this.configHash}|${configFileHash}|${sha1(code)}|${depHashes.join(",")}`);
   }
 
   /**
    * Compiles one module via WASM. Uses cached compilation if source, config, and all read external constants
-   * are unchanged. Returns `{ result, watchFiles, changed }` where `watchFiles` includes config + read deps.
+   * are unchanged. Returns `{ result, watchFiles, fromCache }` where `watchFiles` includes config + read deps.
    */
   transform(
     code: string,
     id: string,
-    options: { readonly dev?: boolean; readonly emitMap?: boolean; readonly emitIr?: boolean } = {},
+    options: { readonly dev?: boolean; readonly emitMap?: boolean; readonly emitIr?: boolean; readonly target?: CompileTarget } = {},
   ): { readonly result: CompileResult; readonly watchFiles: readonly string[]; readonly fromCache: boolean } | null {
     const file = id.split("?")[0]!;
     if (!this.shouldProcess(file, code)) return null;
     const cleanFile = realPath(file);
+    const effTarget = options.target ?? this.target;
+    const modKey = this.moduleKey(cleanFile, effTarget);
     const sourceHash = sha1(code);
 
-    // Gather relative imports & external constants.
-    const specs = findRelativeImports(code);
+    // Gather relative & monorepo workspace imports & external constants.
+    const specs = findImports(code);
     const sources = this.sourcesForFile(cleanFile);
     const specToPath = new Map<string, string>();
     const externals: Record<string, Record<string, unknown>> = {};
@@ -348,16 +441,16 @@ export class CompilerSession {
         sources.push(s);
         continue;
       }
-      const target = resolveLocalFile(cleanFile, s);
-      if (target) {
-        specToPath.set(s, target);
-        const ex = this.readExports(target);
+      const depPath = this.resolveImportFile(cleanFile, s);
+      if (depPath) {
+        specToPath.set(s, depPath);
+        const ex = this.readExports(depPath);
         if (Object.keys(ex.constants).length) externals[s] = { ...ex.constants };
       }
     }
 
     // Check incremental cache: hit if source, config, AND every constant this module actually read are unchanged!
-    const existing = this.modules.get(cleanFile);
+    const existing = this.modules.get(modKey);
     if (existing && existing.sourceHash === sourceHash && existing.configHash === this.configHash) {
       const snapshotParts: string[] = [];
       for (const [depFile, names] of existing.deps) {
@@ -379,7 +472,7 @@ export class CompilerSession {
       code,
       configId: this.configId,
       sources,
-      target: this.target,
+      target: effTarget,
       dev: options.dev ?? false,
       sourceAttributes: this.sourceAttributes,
       root: this.root,
@@ -395,28 +488,34 @@ export class CompilerSession {
     // Update reverse dependency graph from exact `usedDeps` reported by Rust compiler.
     if (existing) {
       for (const depFile of existing.deps.keys()) {
-        this.reverseDeps.get(depFile)?.delete(cleanFile);
+        this.reverseDeps.get(depFile)?.delete(modKey);
       }
     }
     const deps = new Map<string, Set<string>>();
     const snapshotParts: string[] = [];
     for (const [spec, names] of Object.entries(result.usedDeps)) {
-      const target = specToPath.get(spec);
-      if (!target || !names.length) continue;
-      let set = deps.get(target);
-      if (!set) deps.set(target, (set = new Set()));
-      const cur = this.readExports(target);
+      const depPath = specToPath.get(spec);
+      if (!depPath || !names.length) continue;
+      let set = deps.get(depPath);
+      if (!set) deps.set(depPath, (set = new Set()));
+      const cur = this.readExports(depPath);
       for (const n of [...names].sort()) {
         set.add(n);
-        snapshotParts.push(`${target}#${n}=${stableJson(cur.constants[n])}`);
+        snapshotParts.push(`${depPath}#${n}=${stableJson(cur.constants[n])}`);
       }
-      let rev = this.reverseDeps.get(target);
-      if (!rev) this.reverseDeps.set(target, (rev = new Set()));
-      rev.add(cleanFile);
+      let rev = this.reverseDeps.get(depPath);
+      if (!rev) this.reverseDeps.set(depPath, (rev = new Set()));
+      rev.add(modKey);
     }
 
-    if (result.edits.length || result.problems.length || result.atoms.length || result.keyframes.length) {
-      this.modules.set(cleanFile, {
+    if (
+      result.edits.length ||
+      result.problems.length ||
+      result.atoms.length ||
+      result.keyframes.length ||
+      result.nativeTables
+    ) {
+      this.modules.set(modKey, {
         sourceHash,
         configHash: this.configHash,
         depSnapshotHash: sha1(snapshotParts.join("|")),
@@ -424,7 +523,7 @@ export class CompilerSession {
         deps,
       });
     } else {
-      this.modules.delete(cleanFile);
+      this.modules.delete(modKey);
     }
 
     return { result, watchFiles: this.watchFilesFor(deps), fromCache: false };

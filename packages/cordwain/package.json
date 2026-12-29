@@ -48,6 +48,10 @@
       "types": "./dist/types/metro/index.d.ts",
       "import": "./dist/metro.js"
     },
+    "./metro/transformer": {
+      "types": "./dist/types/metro/transformer.d.ts",
+      "import": "./dist/metro-transformer.js"
+    },
     "./esbuild": {
       "types": "./dist/types/esbuild/index.d.ts",
       "import": "./dist/esbuild.js"
@@ -65,7 +69,8 @@
       "import": "./dist/mcp.js"
     },
     "./styles.css": "./dist/styles.css",
-    "./tokens.css": "./dist/tokens.css"
+    "./tokens.css": "./dist/tokens.css",
+    "./platform-matrix.json": "./dist/platform-matrix.json"
   },
   "files": [
     "dist",
