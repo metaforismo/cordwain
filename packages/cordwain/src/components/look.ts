@@ -10,10 +10,10 @@ export const give = baseStyle({
   touchAction: "manipulation", userSelect: "none",
 });
 
-/** A seam that is sewn: the thread, stitch by stitch. For the place where someone is, and for how far they are. */
-export const sewn = baseStyle({ backgroundImage: "linear-gradient(105deg, $thread $width-stitch, transparent 0)", backgroundSize: "$width-pitch 100%", backgroundRepeat: "round" });
+/** A seam that is sewn: the thread, stitch by stitch, or one line where the system decides the colours. For the place where someone is, and for how far they are. */
+export const sewn = baseStyle({ bg: { forcedColors: "thread" }, backgroundImage: "linear-gradient(105deg, $thread $width-stitch, transparent 0)", backgroundSize: "$width-pitch 100%", backgroundRepeat: "round" });
 /** The same seam from top to bottom. */
-export const sewnDown = baseStyle({ backgroundImage: "linear-gradient(165deg, $thread $width-stitch, transparent 0)", backgroundSize: "100% $width-pitch", backgroundRepeat: "round" });
+export const sewnDown = baseStyle({ bg: { forcedColors: "thread" }, backgroundImage: "linear-gradient(165deg, $thread $width-stitch, transparent 0)", backgroundSize: "100% $width-pitch", backgroundRepeat: "round" });
 /** The holes that wait for the thread. */
 export const pricked = baseStyle({ backgroundImage: "radial-gradient(circle, $line-control $width-hole, transparent calc($width-hole * 1.45))", backgroundSize: "$width-pitch 100%", backgroundRepeat: "round" });
 

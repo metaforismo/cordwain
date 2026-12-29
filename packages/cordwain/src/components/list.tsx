@@ -89,7 +89,7 @@ export function List<T>({ label, items, itemKey, itemLabel, isDisabled, selected
               key={itemKey(item)}
               {...state}
               onClick={() => { list.setActive(i); list.choose(i); }}
-              {...baseStyle(row, placed, { h: height, translate: `0 ${rows.top(i)}px`, bg: { default: "transparent", hover: "control", selected: "selected" }, color: { default: "ink", disabled: "ink-tertiary" }, outline: isActive ? "2px var(--ring)" : "none", outlineOffset: -2 })}
+              {...baseStyle(row, placed, { h: height, translate: `0 ${rows.top(i)}px`, bg: { default: "transparent", hover: "control", selected: "selected" }, borderS: { selected: { forcedColors: "4px thread" } }, color: { default: "ink", disabled: "ink-tertiary" }, outline: isActive ? "2px var(--ring)" : "none", outlineOffset: -2 })}
             >
               {render ? render(item, { selected: isSelected, active: isActive }) : <span {...baseStyle({ truncate: true })}>{itemLabel(item)}</span>}
             </div>
@@ -148,7 +148,7 @@ export function Tree<T extends TreeNode>({ label, nodes, expanded, onExpandedCha
               onClick={() => tree.choose(i)}
               {...baseStyle(row, placed, {
                 gap: 4, minH: 0, h: height, ps: 4 + (level - 1) * 16, translate: `0 ${view.top(i)}px`, text: "body",
-                bg: { default: "transparent", hover: "control", selected: "selected" }, color: { default: "ink-secondary", hover: "ink", selected: "ink" }, outline: i === tree.active ? "2px var(--ring)" : "none", outlineOffset: -2,
+                bg: { default: "transparent", hover: "control", selected: "selected" }, borderS: { selected: { forcedColors: "4px thread" } }, color: { default: "ink-secondary", hover: "ink", selected: "ink" }, outline: i === tree.active ? "2px var(--ring)" : "none", outlineOffset: -2,
               })}
             >
               <Twist open={isOpen} onToggle={() => tree.toggle(i)} />

@@ -156,7 +156,7 @@ function Body({ onClose, commands, placeholder = "Type a command", initialQuery 
                   onPointerDown={(e) => e.preventDefault()}
                   onPointerMove={(e) => e.pointerType === "mouse" && (e.movementX || e.movementY) && i !== list.active && list.start(i)}
                   onClick={() => list.choose(i)}
-                  {...baseStyle(row, { position: "absolute", top: 0, insetX: 0, w: "auto", minH: 0, py: 0, h: height, translate: `0 ${rows.top(line)}px`, gap: 10, bg: i === list.active ? "control" : "transparent", color: { disabled: "ink-tertiary" } })}
+                  {...baseStyle(row, { position: "absolute", top: 0, insetX: 0, w: "auto", minH: 0, py: 0, h: height, translate: `0 ${rows.top(line)}px`, gap: 10, outline: { forcedColors: i === list.active ? "2px thread" : "none" }, outlineOffset: -2, bg: i === list.active ? "control" : "transparent", color: { disabled: "ink-tertiary" } })}
                 >
                   {command.icon && <span {...baseStyle({ display: "grid", placeItems: "center", w: 16, shrink: 0, color: "ink-secondary" })}>{command.icon}</span>}
                   <span {...baseStyle({ grow: 1, truncate: true })}><Marked text={command.label} at={at} /></span>

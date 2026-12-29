@@ -44,7 +44,7 @@ export function Select<V extends string | number>({ label, id, placeholder = "Ch
           {options.options.map((o, i) => (
             <Fragment key={o.value}>
               {o.group && o.group !== options.options[i - 1]?.group && <div role="presentation" {...baseStyle({ ps: 35, pe: 9, pt: i ? 10 : 5, pb: 3, text: "caption", color: "ink-tertiary" })}>{o.group}</div>}
-              <div {...select.optionProps(i)} {...baseStyle(row, { bg: i === select.active ? "control" : "transparent", color: { disabled: "ink-tertiary" }, cursor: { disabled: "not-allowed" } })}>
+              <div {...select.optionProps(i)} {...baseStyle(row, { outline: { forcedColors: i === select.active ? "2px thread" : "none" }, outlineOffset: -2, bg: i === select.active ? "control" : "transparent", color: { disabled: "ink-tertiary" }, cursor: { disabled: "not-allowed" } })}>
                 <span {...baseStyle({ w: 16, shrink: 0, color: "accent-ink" })}>{selected.includes(o) && <CheckIcon />}</span>
                 {o.icon}
                 <span {...baseStyle({ grow: 1, minW: 0 })}>

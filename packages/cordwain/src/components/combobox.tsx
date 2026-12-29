@@ -125,7 +125,7 @@ function Body<V extends string | number>({ box, empty, label, labelledBy }: { re
 function Line<V extends string | number>({ box, index, found, height }: { readonly box: Box<V>; readonly index: number; readonly found: Found<V> | undefined; readonly height: number }) {
   const props = box.rowProps(index);
   return (
-    <div {...props} {...baseStyle(row, { h: height, minH: 0, py: 0, bg: index === box.active ? "control" : "transparent", color: { disabled: "ink-tertiary" }, cursor: { disabled: "not-allowed" } })}>
+    <div {...props} {...baseStyle(row, { h: height, minH: 0, py: 0, outline: { forcedColors: index === box.active ? "2px thread" : "none" }, outlineOffset: -2, bg: index === box.active ? "control" : "transparent", color: { disabled: "ink-tertiary" }, cursor: { disabled: "not-allowed" } })}>
       <span {...baseStyle({ w: 16, shrink: 0, color: "accent-ink" })}>{found ? props["aria-selected"] && <CheckIcon /> : <PlusIcon />}</span>
       {found?.option.icon}
       <span {...baseStyle({ grow: 1, minW: 0 })}>

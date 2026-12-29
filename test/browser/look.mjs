@@ -1,5 +1,5 @@
 // Takes pictures of the sheets in site/sheets, for a person to look at:
-// node test/browser/look.mjs out-folder core [light,dark] [--width=1080] [--rtl] [--touch] [--do=menu]
+// node test/browser/look.mjs out-folder core [light,dark] [--width=1080] [--rtl] [--touch] [--forced] [--do=menu]
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { launch } from "./chrome.mjs";
@@ -24,9 +24,10 @@ const jobs = sheets.split(",").flatMap((sheet) => themes.split(",").flatMap((the
 async function picture({ sheet, theme, press }) {
   const width = Number(flags.width ?? 1160);
   const step = Number(flags.height ?? 900);
-  const name = [sheet, theme, flags.rtl && "rtl", flags.touch && "touch", press].filter(Boolean).join("-");
+  const name = [sheet, theme, flags.rtl && "rtl", flags.touch && "touch", flags.forced && "forced", press].filter(Boolean).join("-");
   const page = await chrome.open(`${base}?s=${sheet}&theme=${theme}${flags.rtl ? "&rtl" : ""}`, { width, height: step, dpr: Number(flags.dpr ?? 2), touch: Boolean(flags.touch) });
   await page.until(() => document.querySelector("#root")?.childElementCount > 0).catch((e) => { throw new Error(`${name} drew nothing: ${page.errors.join(" | ").slice(0, 1500) || e.message}`); });
+  if (flags.forced) await page.cdp("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }, { name: "prefers-color-scheme", value: theme === "dark" ? "dark" : "light" }] });
   await force(page);
   if (press) {
     // An id, the start of a name or of the text. With "over " before it the pointer only rests there.
@@ -43,8 +44,10 @@ async function picture({ sheet, theme, press }) {
   } else {
     await page.sleep(300);
     const height = await page.run(() => document.documentElement.scrollHeight);
+    // A picture beyond the window forgets the forced colours, so the window grows instead.
+    if (flags.forced) await page.cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: Number(flags.dpr ?? 2), mobile: false });
     for (let y = 0, i = 1; y < height; y += step, i++) {
-      const { data } = await page.cdp("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y, width, height: Math.min(step, height - y), scale: 1 } });
+      const { data } = await page.cdp("Page.captureScreenshot", { format: "png", captureBeyondViewport: !flags.forced, clip: { x: 0, y, width, height: Math.min(step, height - y), scale: 1 } });
       writeFileSync(join(out, `${name}-${i}.png`), Buffer.from(data, "base64"));
     }
   }

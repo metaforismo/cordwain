@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { plain } from "./collection";
+import { pageLocale } from "./date";
 import { isRtl, useLatest } from "./dom";
 
 export type CellValue = string | number | boolean | Date | null | undefined;
@@ -24,8 +25,8 @@ export type Filters = Readonly<Record<string, string | readonly string[]>>;
 /** A value as text, the way people of this language write it. */
 export function textOf(value: CellValue): string {
   if (value === null || value === undefined) return "";
-  if (typeof value === "number") return value.toLocaleString();
-  if (value instanceof Date) return Number.isNaN(value.getTime()) ? "" : value.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  if (typeof value === "number") return value.toLocaleString(pageLocale());
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? "" : value.toLocaleDateString(pageLocale(), { day: "numeric", month: "short", year: "numeric" });
   return typeof value === "boolean" ? (value ? "Yes" : "No") : value;
 }
 

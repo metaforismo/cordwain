@@ -62,7 +62,8 @@ export function ToggleGroup<V extends string>(props: ToggleGroupProps<V>) {
           {...baseStyle(focusRing, {
             display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6, minW: size === "sm" ? "sm" : "md", minH: size === "sm" ? "calc($control-sm - 2px)" : "calc($control-md - 2px)", px: o.icon ? 6 : 12, py: 0, m: 0, border: 0, borderS: i ? "line" : 0, font: "inherit", text: "label",
             bg: isOn(o.value) ? "selected" : { default: "transparent", hover: "control", press: "control-hover" }, color: isOn(o.value) ? "accent-ink" : { default: "ink-secondary", hover: "ink" }, shadow: isOn(o.value) ? "groove" : "none",
-            cursor: { default: "pointer", disabled: "not-allowed" }, opacity: { disabled: disabled ? 1 : 0.45 }, transition: "background-color, color", duration: "fast", outlineOffset: { focus: -3 },
+            cursor: { default: "pointer", disabled: "not-allowed" }, opacity: { disabled: disabled ? 1 : 0.45 }, transition: "background-color, color", duration: "fast", outlineOffset: -3,
+            outline: { default: "none", focus: "ring focus", forcedColors: { default: isOn(o.value) ? "2px thread" : "none", focus: "4px ink" } },
           })}
         >
           {o.icon ?? <span {...baseStyle({ truncate: true })}>{o.label}</span>}

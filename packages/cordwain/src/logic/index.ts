@@ -1,5 +1,7 @@
 export { createTypeahead, isTyping, moveTo, nearest, plain, type Collection } from "./collection";
 export { useCombobox, type ComboboxOptions, type Load } from "./combobox";
+export { useCalendar, type CalendarOptions, type DayRange } from "./calendar";
+export { addDays, addMonths, clampDay, dayOf, firstWeekday, pageLocale, readDay, today, weeksOf, type Day } from "./date";
 export { useDialog, useScrollLock, type DialogOptions } from "./dialog";
 export { firstFocus, isRtl, joinRefs, mergeProps, reducedMotion, whenSettled } from "./dom";
 export { useDrag, type DragMove, type DragOptions } from "./drag";
@@ -18,6 +20,7 @@ export { anchorPanel, placeBox, type Box, type Placement } from "./position";
 export { match, type Match } from "./rank";
 export { useRange, type Pair, type RangeOptions } from "./range";
 export { useRoving } from "./roving";
+export { piecesOf, useSegments, type Piece, type Segment, type SegmentsOptions } from "./segments";
 export { useSelect, type Option, type SelectOptions } from "./select";
 export { useSheet, type SheetOptions } from "./sheet";
 export { useSplitter, type SplitterOptions } from "./splitter";

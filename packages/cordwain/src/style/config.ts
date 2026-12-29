@@ -173,6 +173,8 @@ export const defaultConfig = {
       query: "(prefers-reduced-motion: reduce)",
       dur: { press: "0ms", fast: "0ms", base: "0ms", slow: "0ms", spring: "0ms" },
     },
+    // The system paints everything in its few colours. What says "here" or "on" takes the one it keeps for that.
+    { query: "(forced-colors: active)", color: { accent: "Highlight", "accent-hover": "Highlight", "on-accent": "HighlightText", thread: "Highlight", focus: "Highlight" } },
   ],
 } as const satisfies Config;
 

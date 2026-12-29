@@ -21,17 +21,18 @@ export interface ButtonProps extends Native {
 
 const VARIANTS = {
   primary: baseStyle({
-    bg: { default: "accent", hover: "accent-hover" }, color: "on-accent", border: { default: "edge accent", hover: "edge accent-hover" }, shadow: { default: "crease", press: "none", disabled: "none" },
+    // Where the system decides the colours, its colour for what matters goes around the button.
+    bg: { default: "accent", hover: "accent-hover", forcedColors: "overlay" }, color: { default: "on-accent", forcedColors: "ink" }, border: { default: "edge accent", hover: "edge accent-hover", forcedColors: "2px accent" }, shadow: { default: "crease", press: "none", disabled: "none" },
   }),
   secondary: baseStyle({
     bg: { default: "overlay", hover: "control", press: "control-hover", selected: "selected" }, color: { default: "ink", selected: "accent-ink" },
-    border: { default: "edge line-strong", selected: "edge accent-ink" }, shadow: { default: "lip", press: "none", selected: "groove", disabled: "none" },
+    border: { default: "edge line-strong", selected: { default: "edge accent-ink", forcedColors: "2px thread" } }, shadow: { default: "lip", press: "none", selected: "groove", disabled: "none" },
   }),
   quiet: baseStyle({
-    bg: { default: "transparent", hover: "control", open: "control", press: "control-hover", selected: "selected" }, color: { default: "ink-secondary", hover: "ink", open: "ink", selected: "accent-ink" }, border: "edge transparent",
+    bg: { default: "transparent", hover: "control", open: "control", press: "control-hover", selected: "selected" }, color: { default: "ink-secondary", hover: "ink", open: "ink", selected: "accent-ink" }, border: { default: "edge transparent", selected: { forcedColors: "2px thread" } },
   }),
   danger: baseStyle({
-    bg: { default: "danger-fill", hover: "danger-fill-hover" }, color: "on-accent", border: { default: "edge danger-fill", hover: "edge danger-fill-hover" }, shadow: { default: "lip", press: "none", disabled: "none" },
+    bg: { default: "danger-fill", hover: "danger-fill-hover" }, color: { default: "on-accent", forcedColors: "ink" }, border: { default: "edge danger-fill", hover: "edge danger-fill-hover" }, shadow: { default: "lip", press: "none", disabled: "none" },
   }),
 };
 const SIZES = {
@@ -69,8 +70,8 @@ export function Button({ variant = "secondary", size = "md", icon, iconEnd, busy
     >
       {/* The label is only see-through, so the width stays and a screen reader keeps the name. */}
       {busy && (
-        <span {...baseStyle({ position: "absolute", color: variant === "primary" || variant === "danger" ? "on-accent" : "ink", animation: { default: "spin 900ms linear infinite", reduced: "pulse 1.6s ease-in-out infinite" } })}>
-          <SpinnerIcon />
+        <span {...baseStyle({ position: "absolute", display: "grid", placeItems: "center", size: "100%", r: "sm", bg: { forcedColors: "overlay" }, color: { default: variant === "primary" || variant === "danger" ? "on-accent" : "ink", forcedColors: "ink" } })}>
+          <span {...baseStyle({ display: "grid", animation: { default: "spin 900ms linear infinite", reduced: "pulse 1.6s ease-in-out infinite" } })}><SpinnerIcon /></span>
         </span>
       )}
       {icon}

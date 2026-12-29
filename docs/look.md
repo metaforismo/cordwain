@@ -76,6 +76,10 @@ Springs, short and nearly without overshoot. What a hand moves follows the hand,
 the keyboard opens is there at once. What opens comes from the thing that opened it, and leaves faster than it came. With
 reduced motion everything is in its place at once.
 
+## When the system decides the colours
+
+With forced colours every surface is the system's. Gradients and shadows are gone, so nothing may depend on them. `accent`, `thread` and `focus` become the system's own colour for what is chosen, and a seam becomes one line of it. What is on or chosen gets a 2 px edge in that colour, not a fill: the system paints a plate behind text, and on a fill that looks like a mistake.
+
 ## Two other themes
 
 They are there to prove that a theme is another workshop and not another dye. Neither changes a component.

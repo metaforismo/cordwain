@@ -29,7 +29,7 @@ export function Checkbox({ checked, onChange, mixed = false, children, hint, cla
   const invalid = field["aria-invalid"] ?? rest["aria-invalid"];
   return (
     <label data-group="" {...baseStyle(checkLine, rest.disabled && checkOff, { className, style })}>
-      <span {...baseStyle(checkBox, { r: "min($radius-sm, calc($control-box * .28))", border: on ? "edge accent" : invalid ? "edge danger" : "edge line-control", bg: on ? "accent" : { default: "overlay", groupHover: "control" }, shadow: on ? "lip" : "groove", color: "on-accent", scale: { press: 0.9 } })}>
+      <span {...baseStyle(checkBox, { r: "min($radius-sm, calc($control-box * .28))", border: on ? "edge accent" : invalid ? "edge danger" : "edge line-control", bg: on ? "accent" : { default: "overlay", groupHover: "control" }, shadow: on ? "lip" : "groove", color: on ? "on-accent" : "ink", scale: { press: 0.9 } })}>
         <input
           type="checkbox"
           {...rest}

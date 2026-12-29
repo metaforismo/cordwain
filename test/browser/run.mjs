@@ -5,6 +5,7 @@ import { launch } from "./chrome.mjs";
 import { startServer } from "./server.mjs";
 import * as behaviour from "./behaviour.mjs";
 import * as data from "./data.mjs";
+import * as dates from "./dates.mjs";
 import * as forms from "./forms.mjs";
 import * as navigation from "./navigation.mjs";
 import * as styles from "./styles.mjs";
@@ -13,7 +14,7 @@ const wanted = (process.argv.slice(2).find((a) => !a.startsWith("--")) ?? "").to
 const servers = await Promise.all(["dev", "built", "runtime"].map((kind) => startServer(kind, { createServer, react })));
 const urls = Object.fromEntries(servers.map((s) => [s.kind, s.url]));
 const chrome = await launch();
-const tests = [...Object.values(behaviour), ...Object.values(data), ...Object.values(forms), ...Object.values(navigation), ...Object.values(styles)].flat().filter((t) => wanted.some((w) => t.name.toLowerCase().includes(w)));
+const tests = [...Object.values(behaviour), ...Object.values(data), ...Object.values(dates), ...Object.values(forms), ...Object.values(navigation), ...Object.values(styles)].flat().filter((t) => wanted.some((w) => t.name.toLowerCase().includes(w)));
 // Both ways in one go share the servers and the browser, which take longer to start than most tests to run.
 const kinds = process.argv.includes("--both") ? ["dev", "built"] : [process.argv.includes("--built") ? "built" : "dev"];
 let failed = 0;

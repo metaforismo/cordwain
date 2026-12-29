@@ -4,6 +4,7 @@ import {
   Tabs, Theme, toast, Toaster, Tooltip, Tree, useTheme, VirtualList, type MenuItem, type TreeNode,
 } from "cordwain";
 import { DATA } from "./data";
+import { DATES } from "./dates";
 import { FORMS } from "./forms";
 import { NAVIGATION } from "./navigation";
 import { log } from "./log";
@@ -226,6 +227,7 @@ function Styles() {
 export const FIXTURES: Readonly<Record<string, ComponentType>> = {
   menu: Menus, select: Selects, number: Numbers, dialog: Dialogs, popover: Popovers, choice: Choices, field: Fields, list: Lists, palette: Palette, toast: Toasts, splitter: Splitters, theme: Themes, styles: Styles,
   ...DATA,
+  ...DATES,
   ...FORMS,
   ...NAVIGATION,
 };

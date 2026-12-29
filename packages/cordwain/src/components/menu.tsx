@@ -39,7 +39,7 @@ export function MenuPanel(options: MenuPanelOptions) {
         if (item.type === "heading") return <div key={i} role="presentation" {...baseStyle({ px: 9, pt: 7, pb: 3, text: "caption", color: "ink-tertiary" })}>{item.label}</div>;
         const isActive = menu.itemProps(i)["data-active"];
         return (
-          <div key={i} {...menu.itemProps(i)} {...baseStyle(row, { bg: isActive ? "control" : "transparent", color: { default: item.danger ? "danger" : "ink", disabled: "ink-tertiary" }, cursor: { disabled: "not-allowed" } })}>
+          <div key={i} {...menu.itemProps(i)} {...baseStyle(row, { outline: { forcedColors: isActive ? "2px thread" : "none" }, outlineOffset: -2, bg: isActive ? "control" : "transparent", color: { default: item.danger ? "danger" : "ink", disabled: "ink-tertiary" }, cursor: { disabled: "not-allowed" } })}>
             {withMarks && <span {...slot}>{item.checked && <CheckIcon />}</span>}
             {withIcons && <span {...baseStyle(slot, { color: item.danger ? undefined : "ink-secondary" })}>{item.icon}</span>}
             <span {...baseStyle({ grow: 1, minW: 0 })}>
