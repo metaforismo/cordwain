@@ -15,11 +15,16 @@
       "cordwain/esbuild": ["./src/esbuild/index.ts"],
       "cordwain/bun": ["./src/bun/index.ts"],
       "cordwain/rollup": ["./src/rollup/index.ts"],
+      "react-native": ["./src/kit-native/react-native.d.ts"],
+      "welt/native": ["./src/kit-native/welt-native.d.ts"],
+      "#platform": ["./src/kit-native/platform.ts"],
       "cordwain/mcp": ["./src/mcp/index.ts"]
     }
   },
   "include": [
     "vite.config.ts",
+    "vite.kit.config.ts",
+    "kit-compile.ts",
     "src"
   ],
   "exclude": [

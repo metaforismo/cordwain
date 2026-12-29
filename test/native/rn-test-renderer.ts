@@ -4,7 +4,7 @@
  * useEffect, memo, batching) via a minimal in-memory DOM host and exposes the exact RN
  * host tree (`View`, `Text`, `Pressable`, `AnimatedView` with JS `style` objects preserved).
  */
-import { act, createElement, type ReactElement, type ReactNode } from "react";
+import { act, createElement, useImperativeHandle, useRef, type ReactElement, type ReactNode, type Ref } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 export interface RNTreeNode {
@@ -181,9 +181,12 @@ function ensureMiniDom(): MiniDocument {
 }
 
 /** Fabric-shaped mock RN host components that capture exact JS style & event props on the rendered tree. */
-function makeHostComponent(displayName: string, tag: string) {
+export function makeHostComponent(displayName: string, tag: string, handle?: (props: () => Record<string, unknown>) => object) {
   const Comp = (props: Record<string, unknown>): ReactElement => {
-    const { children, ...rest } = props;
+    const { children, ref, ...rest } = props;
+    const latest = useRef(rest);
+    latest.current = rest;
+    useImperativeHandle(ref as Ref<object> | undefined, () => handle?.(() => latest.current) ?? {}, []);
     const refCb = (node: unknown) => {
       if (node && typeof node === "object") {
         hostPropsMap.set(node, { ...rest, __rnType: displayName });

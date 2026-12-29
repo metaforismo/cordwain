@@ -5,10 +5,19 @@
   "license": "MIT",
   "type": "module",
   "sideEffects": [
-    "*.css"
+    "*.css",
+    "./dist/reanimated.js"
   ],
   "exports": {
     ".": {
+      "react-native": {
+        "types": "./dist/types/kit-native/index.d.ts",
+        "default": "./dist/kit-native.js"
+      },
+      "welt-native": {
+        "types": "./dist/types/kit-native/index.d.ts",
+        "default": "./dist/kit-native.js"
+      },
       "types": "./dist/types/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
@@ -37,6 +46,11 @@
       "types": "./dist/types/native/index.d.ts",
       "import": "./dist/native.js",
       "default": "./dist/native.js"
+    },
+    "./native/reanimated": {
+      "types": "./dist/types/native/reanimated.d.ts",
+      "import": "./dist/reanimated.js",
+      "default": "./dist/reanimated.js"
     },
     "./vite": {
       "types": "./dist/types/vite/index.d.ts",
@@ -87,6 +101,13 @@
     "./tokens.css": "./dist/tokens.css",
     "./platform-matrix.json": "./dist/platform-matrix.json"
   },
+  "imports": {
+    "#platform": {
+      "types": "./dist/types/kit-native/platform.d.ts",
+      "welt-native": "./dist/kit-platform-welt.js",
+      "default": "./dist/kit-platform.js"
+    }
+  },
   "files": [
     "dist",
     "src",
@@ -95,12 +116,18 @@
   ],
   "scripts": {
     "build:wasm": "cargo build --manifest-path ../../crates/compiler/Cargo.toml --target wasm32-unknown-unknown --release --no-default-features --features wasm && cp ../../crates/compiler/target/wasm32-unknown-unknown/release/cordwain_compiler.wasm ./compiler.wasm",
-    "build": "vite build && tsc -p tsconfig.build.json",
+    "build": "vite build && vite build -c vite.kit.config.ts && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "bun test src ../../test/unit ../../test/parity"
   },
   "peerDependencies": {
-    "react": ">=19.0.0"
+    "react": ">=19.0.0",
+    "react-native": ">=0.80.0"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    }
   },
   "bin": {
     "cordwain": "./dist/cli.js",

@@ -533,3 +533,24 @@ export function Presence({ present, exitDuration = 240, onExitComplete, children
   if (!mounted) return null;
   return createElement(PresenceContext.Provider, { value }, present ? children : cachedChildren);
 }
+
+/** What a motion driver is given: where to be, whether to be there at once, and what a view takes. */
+export interface MotionDriverProps {
+  readonly to: { readonly x?: number; readonly y?: number; readonly scale?: number; readonly opacity?: number; readonly width?: number };
+  readonly instant?: boolean | undefined;
+  readonly style?: unknown;
+  readonly children?: ReactNode;
+}
+/** A component that moves what is in it to where `to` says, instead of React Native's `Animated`. */
+export type MotionDriver = (props: MotionDriverProps) => ReactNode;
+
+let driver: MotionDriver | null = null;
+
+/** Replaces how the phone kit moves things, for example with Reanimated (`cordwain/native/reanimated`). `null` puts `Animated` back. */
+export function registerMotionDriver(next: MotionDriver | null): void {
+  driver = next;
+}
+
+export function getMotionDriver(): MotionDriver | null {
+  return driver;
+}

@@ -29,11 +29,15 @@
       "cordwain/esbuild": ["./packages/cordwain/src/esbuild/index.ts"],
       "cordwain/bun": ["./packages/cordwain/src/bun/index.ts"],
       "cordwain/rollup": ["./packages/cordwain/src/rollup/index.ts"],
+      "react-native": ["./packages/cordwain/src/kit-native/react-native.d.ts"],
+      "welt/native": ["./packages/cordwain/src/kit-native/welt-native.d.ts"],
+      "#platform": ["./packages/cordwain/src/kit-native/platform.ts"],
       "cordwain/mcp": ["./packages/cordwain/src/mcp/index.ts"]
     }
   },
   "include": [
     "packages/cordwain/vite.config.ts",
+    "packages/cordwain/vite.kit.config.ts",
     "packages/cordwain/src",
     "site",
     "bench/pages",
