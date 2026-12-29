@@ -1,0 +1,5 @@
+# The compiler ships as one WebAssembly file, and its size is a budget. The same Rust gives the same file.
+[toolchain]
+channel = "1.96.0"
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"
