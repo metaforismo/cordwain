@@ -441,7 +441,6 @@ pub fn make_native_atom(
                     None,
                 ));
             };
-            deps |= DEP_TEXT_SIZE;
             if config.themes.iter().any(|(_, td)| td.overrides.text.contains_key(token_name)) {
                 deps |= DEP_THEME;
                 scheme_dependent = true;
@@ -688,7 +687,9 @@ fn convert_text_part(longhand: &str, raw: &str) -> Result<NativeVal, ValueError>
             let px = parse_px_plain(raw).ok_or_else(|| {
                 ValueError::new("CW033", format!("text: cannot convert \"{raw}\" to points on native."), None)
             })?;
-            Ok(NativeVal::FontUnit { px_at_1: px })
+            // RN <Text> scales fontSize and lineHeight natively via allowFontScaling;
+            // multiplying by fontScale in JS would double-scale text and force hooks on static <Text>.
+            Ok(NativeVal::Num(px))
         }
     }
 }
@@ -1313,18 +1314,10 @@ fn convert_regular_prop(
     }
 
     // Lengths (spacing, sizing, inset, gap, letterSpacing, outlineOffset, basis, fontSize)
+    // Note: plain numeric/px fontSize stays static Num because RN <Text> scales natively via allowFontScaling.
     if target.long.kind == crate::properties::Kind::Length {
         let nv = convert_length_val(target, value, config, deps)?;
-        if key == "fontSize" {
-            if let NativeVal::Num(px) = nv {
-                *deps |= DEP_TEXT_SIZE;
-                light.insert("fontSize".to_string(), NativeVal::FontUnit { px_at_1: px });
-            } else {
-                light.insert("fontSize".to_string(), nv);
-            }
-        } else {
-            light.insert(rn_key.to_string(), nv);
-        }
+        light.insert(rn_key.to_string(), nv);
         return Ok(());
     }
 
