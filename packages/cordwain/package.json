@@ -10,63 +10,78 @@
   "exports": {
     ".": {
       "types": "./dist/types/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     },
     "./style": {
       "types": "./dist/types/style/index.d.ts",
-      "import": "./dist/style.js"
+      "import": "./dist/style.js",
+      "default": "./dist/style.js"
     },
     "./logic": {
       "types": "./dist/types/logic/index.d.ts",
-      "import": "./dist/logic.js"
+      "import": "./dist/logic.js",
+      "default": "./dist/logic.js"
     },
     "./motion": {
       "types": "./dist/types/motion/index.d.ts",
-      "import": "./dist/motion.js"
+      "import": "./dist/motion.js",
+      "default": "./dist/motion.js"
     },
     "./theme": {
       "types": "./dist/types/theme/index.d.ts",
-      "import": "./dist/theme.js"
+      "import": "./dist/theme.js",
+      "default": "./dist/theme.js"
     },
     "./native": {
       "types": "./dist/types/native/index.d.ts",
-      "import": "./dist/native.js"
+      "import": "./dist/native.js",
+      "default": "./dist/native.js"
     },
     "./vite": {
       "types": "./dist/types/vite/index.d.ts",
-      "import": "./dist/vite.js"
+      "import": "./dist/vite.js",
+      "default": "./dist/vite.js"
     },
     "./webpack": {
       "types": "./dist/types/webpack/index.d.ts",
-      "import": "./dist/webpack.js"
+      "import": "./dist/webpack.js",
+      "default": "./dist/webpack.js"
     },
     "./next": {
       "types": "./dist/types/next/index.d.ts",
-      "import": "./dist/next.js"
+      "import": "./dist/next.js",
+      "default": "./dist/next.js"
     },
     "./metro": {
       "types": "./dist/types/metro/index.d.ts",
-      "import": "./dist/metro.js"
+      "import": "./dist/metro.js",
+      "default": "./dist/metro.js"
     },
     "./metro/transformer": {
       "types": "./dist/types/metro/transformer.d.ts",
-      "import": "./dist/metro-transformer.js"
+      "import": "./dist/metro-transformer.js",
+      "default": "./dist/metro-transformer.js"
     },
     "./esbuild": {
       "types": "./dist/types/esbuild/index.d.ts",
-      "import": "./dist/esbuild.js"
+      "import": "./dist/esbuild.js",
+      "default": "./dist/esbuild.js"
     },
     "./bun": {
       "types": "./dist/types/bun/index.d.ts",
-      "import": "./dist/bun.js"
+      "import": "./dist/bun.js",
+      "default": "./dist/bun.js"
     },
     "./rollup": {
       "types": "./dist/types/rollup/index.d.ts",
-      "import": "./dist/rollup.js"
+      "import": "./dist/rollup.js",
+      "default": "./dist/rollup.js"
     },
     "./mcp": {
       "types": "./dist/types/mcp/index.d.ts",
-      "import": "./dist/mcp.js"
+      "import": "./dist/mcp.js",
+      "default": "./dist/mcp.js"
     },
     "./styles.css": "./dist/styles.css",
     "./tokens.css": "./dist/tokens.css",

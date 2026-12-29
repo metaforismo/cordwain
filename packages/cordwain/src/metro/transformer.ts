@@ -7,6 +7,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Config } from "../style/config";
 import { CompilerSession, formatDiagnostics } from "../compiler/session";
@@ -47,9 +48,38 @@ export interface MetroTransformerConfig {
 let activeConfig: MetroTransformerConfig = {};
 let activeSession: CompilerSession | null = null;
 
+function hydrateConfigFromEnv(): MetroTransformerConfig {
+  const raw = process.env.CORDWAIN_METRO_CONFIG;
+  if (!raw) return activeConfig;
+  try {
+    const parsed = JSON.parse(raw) as MetroTransformerConfig;
+    return { ...parsed, ...activeConfig };
+  } catch {
+    return activeConfig;
+  }
+}
+
 /** Configures the Metro transformer (called automatically by `withCordwain`). */
 export function configureMetroTransformer(cfg: MetroTransformerConfig): CompilerSession {
   activeConfig = cfg;
+  // Propagate serializable config to Metro's forked jest-worker child processes.
+  try {
+    const serializable: Record<string, unknown> = {};
+    if (cfg.configFile) serializable.configFile = cfg.configFile;
+    if (cfg.target) serializable.target = cfg.target;
+    if (cfg.sources) serializable.sources = cfg.sources;
+    if (cfg.wasmPath) serializable.wasmPath = cfg.wasmPath;
+    if (cfg.watchFolders) serializable.watchFolders = cfg.watchFolders;
+    if (cfg.extraNodeModules) serializable.extraNodeModules = cfg.extraNodeModules;
+    if (cfg.upstreamTransformerPath) serializable.upstreamTransformerPath = cfg.upstreamTransformerPath;
+    if (cfg.config) serializable.config = cfg.config;
+    process.env.CORDWAIN_METRO_CONFIG = JSON.stringify(serializable);
+    if (cfg.upstreamTransformerPath) {
+      process.env.CORDWAIN_METRO_UPSTREAM = cfg.upstreamTransformerPath;
+    }
+  } catch {
+    // Ignore non-serializable fields in custom configs.
+  }
   activeSession = new CompilerSession({
     config: cfg.config,
     configFile: cfg.configFile,
@@ -64,14 +94,16 @@ export function configureMetroTransformer(cfg: MetroTransformerConfig): Compiler
 
 export function getMetroSession(): CompilerSession {
   if (!activeSession) {
+    const cfg = hydrateConfigFromEnv();
+    activeConfig = cfg;
     activeSession = new CompilerSession({
-      config: activeConfig.config,
-      configFile: activeConfig.configFile,
-      sources: activeConfig.sources,
-      target: activeConfig.target ?? "native",
-      wasmPath: activeConfig.wasmPath,
-      watchFolders: activeConfig.watchFolders,
-      extraNodeModules: activeConfig.extraNodeModules,
+      config: cfg.config,
+      configFile: cfg.configFile,
+      sources: cfg.sources,
+      target: cfg.target ?? "native",
+      wasmPath: cfg.wasmPath,
+      watchFolders: cfg.watchFolders,
+      extraNodeModules: cfg.extraNodeModules,
     });
   }
   return activeSession;
@@ -146,16 +178,25 @@ export function transform(args: MetroTransformArgs): unknown {
   const customTarget = args.options?.customTransformOptions?.cordwainTarget as CompileTarget | undefined;
   const target = resolvePlatformTarget(args.options?.platform, customTarget ?? activeConfig.target);
 
+  const absFilename =
+    !isAbsolute(args.filename) && args.options?.projectRoot
+      ? resolve(args.options.projectRoot, args.filename)
+      : args.filename;
+
   let nextSrc = args.src;
-  const out = session.transform(args.src, args.filename, {
-    target,
-    dev: Boolean(args.options?.dev),
-    emitMap: true,
-  });
+  const isNodeModule = absFilename.includes("/node_modules/") || absFilename.includes("\\node_modules\\");
+  const shouldInspect = !isNodeModule || args.src.includes("cordwain");
+  const out = shouldInspect
+    ? session.transform(args.src, absFilename, {
+        target,
+        dev: Boolean(args.options?.dev),
+        emitMap: true,
+      })
+    : null;
   if (out) {
     if (out.result.problems.length) {
       throw new Error(
-        `Cordwain could not compile styles in ${args.filename} (target=${target}).\n\n${formatDiagnostics(args.filename, args.src, out.result.problems)}`,
+        `Cordwain could not compile styles in ${absFilename} (target=${target}).\n\n${formatDiagnostics(absFilename, args.src, out.result.problems)}`,
       );
     }
     if (out.result.code) {
@@ -174,5 +215,14 @@ export function transform(args: MetroTransformArgs): unknown {
   };
 }
 
-export const transformerPath = fileURLToPath(import.meta.url);
+function resolveTransformerPath(): string {
+  const selfPath = fileURLToPath(import.meta.url);
+  const siblingBuilt = join(dirname(selfPath), "metro-transformer.js");
+  if (existsSync(siblingBuilt)) return siblingBuilt;
+  const upBuilt = join(dirname(selfPath), "..", "metro-transformer.js");
+  if (existsSync(upBuilt)) return upBuilt;
+  return selfPath;
+}
+
+export const transformerPath = resolveTransformerPath();
 export default { transform, getCacheKey };
