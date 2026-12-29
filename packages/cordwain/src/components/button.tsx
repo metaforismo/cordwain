@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
+import { createContext, use, type ButtonHTMLAttributes, type ReactNode, type Ref } from "react";
 import { baseStyle } from "../style";
 import { SpinnerIcon } from "./icons";
 import { focusRing, give } from "./look";
@@ -40,6 +40,14 @@ const SIZES = {
   md: baseStyle({ minH: "md", py: 5, px: 14, r: "md", gap: 7 }),
   lg: baseStyle({ minH: "lg", py: 8, px: 20, r: "calc($radius-md * 1.2)", gap: 8, fontSize: "calc($text-label-size + 1.5px)" }),
 };
+/** Where a button is in a row of buttons without gaps. */
+export type Joint = "start" | "middle" | "end";
+export const Joined = createContext<Joint | null>(null);
+const JOINTS = {
+  start: baseStyle({ r: { default: "$radius-md 0 0 $radius-md", rtl: "0 $radius-md $radius-md 0" }, z: { focus: 1 }, scale: { press: 1 } }),
+  middle: baseStyle({ r: 0, ms: "calc($width-edge * -1)", z: { focus: 1 }, scale: { press: 1 } }),
+  end: baseStyle({ r: { default: "0 $radius-md $radius-md 0", rtl: "$radius-md 0 0 $radius-md" }, ms: "calc($width-edge * -1)", z: { focus: 1 }, scale: { press: 1 } }),
+};
 const base = baseStyle({
   position: "relative", display: "inline-flex", alignItems: "center", justifyContent: "center", shrink: 0, minW: "hit", maxW: "100%", m: 0,
   text: "label", font: "inherit", letterSpacing: "normal", textAlign: "center", textDecoration: "none", appearance: "none",
@@ -48,11 +56,12 @@ const base = baseStyle({
 });
 
 export function Button({ variant = "secondary", size = "md", icon, iconEnd, busy = false, pressed, disabled, children, className, style, onClick, ...rest }: ButtonProps) {
+  const joint = use(Joined);
   return (
     <button
       type="button"
       {...rest}
-      {...baseStyle(focusRing, base, give, SIZES[size], VARIANTS[variant], busy && { color: "transparent", cursor: "progress" }, { className, style })}
+      {...baseStyle(focusRing, base, give, SIZES[size], VARIANTS[variant], joint && JOINTS[joint], busy && { color: "transparent", cursor: "progress" }, { className, style })}
       disabled={disabled}
       aria-pressed={pressed}
       aria-busy={busy || undefined}

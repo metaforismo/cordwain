@@ -11,11 +11,11 @@ export const give = baseStyle({
 });
 
 /** A seam that is sewn: the thread, stitch by stitch. For the place where someone is, and for how far they are. */
-export const sewn = baseStyle({ backgroundImage: "linear-gradient(105deg, $thread $width-stitch, transparent 0)", backgroundSize: "$width-pitch 100%", backgroundRepeat: "repeat-x" });
+export const sewn = baseStyle({ backgroundImage: "linear-gradient(105deg, $thread $width-stitch, transparent 0)", backgroundSize: "$width-pitch 100%", backgroundRepeat: "round" });
 /** The same seam from top to bottom. */
-export const sewnDown = baseStyle({ backgroundImage: "linear-gradient(165deg, $thread $width-stitch, transparent 0)", backgroundSize: "100% $width-pitch", backgroundRepeat: "repeat-y" });
+export const sewnDown = baseStyle({ backgroundImage: "linear-gradient(165deg, $thread $width-stitch, transparent 0)", backgroundSize: "100% $width-pitch", backgroundRepeat: "round" });
 /** The holes that wait for the thread. */
-export const pricked = baseStyle({ backgroundImage: "radial-gradient(circle, $line-control $width-hole, transparent calc($width-hole * 1.45))", backgroundSize: "$width-pitch 100%", backgroundRepeat: "repeat-x" });
+export const pricked = baseStyle({ backgroundImage: "radial-gradient(circle, $line-control $width-hole, transparent calc($width-hole * 1.45))", backgroundSize: "$width-pitch 100%", backgroundRepeat: "round" });
 
 /** The panel of menus, lists and popovers. It appears where it was asked for, and leaves quickly. */
 export const panel = baseStyle({

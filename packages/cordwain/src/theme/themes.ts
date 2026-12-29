@@ -37,7 +37,7 @@ const ledger = {
   },
   radius: { xs: "0px", sm: "0px", md: "0px", lg: "0px", xl: "0px", full: "0px" },
   control: { sm: "24px", md: "30px", lg: "38px", box: "14px" },
-  width: { hairline: "1px", edge: "1px", ring: "2px", seam: "3px", stitch: "100%", pitch: "9px", hole: "0px" },
+  width: { hairline: "1px", edge: "1px", ring: "2px", seam: "3px", stitch: "100%", pitch: "6px", hole: ".7px" },
   font: { ui: '"Helvetica Neue", Helvetica, Arial, sans-serif', display: '"Helvetica Neue", Helvetica, Arial, sans-serif' },
   shadow: { thumb: "none", lip: "none", crease: "none", groove: "none", float: "0 0 0 1px #000000", dialog: "0 0 0 1px #000000" },
   dur: { press: "0ms", fast: "0ms", base: "80ms", slow: "80ms", spring: "80ms" },

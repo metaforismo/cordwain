@@ -7,10 +7,10 @@ import { Spring } from "../logic/spring";
 import { closeToast, durationOf, removeToast, useToasts, type Toast } from "../logic/toast";
 import { Button } from "./button";
 import { IconButton } from "./icon-button";
-import { CheckIcon, CrossIcon, InfoIcon, WarnIcon } from "./icons";
+import { CheckIcon, CrossIcon, InfoIcon, StopIcon, WarnIcon } from "./icons";
 import { hidden } from "./look";
 
-const ICONS = { info: InfoIcon, success: CheckIcon, warning: WarnIcon, error: CrossIcon };
+const ICONS = { info: InfoIcon, success: CheckIcon, warning: WarnIcon, error: StopIcon };
 const WORDS = { info: "", success: "Done: ", warning: "Warning: ", error: "Error: " };
 
 export interface ToasterProps {
@@ -127,6 +127,7 @@ function ToastItem({ toast: t, paused }: { readonly toast: Toast; readonly pause
     },
   });
   const Icon = ICONS[kind];
+  const act = action && <Button size="sm" {...baseStyle(detail ? { mt: 8 } : { my: 3 })} onClick={() => { close(); action.run(); }}>{action.label}</Button>;
   return (
     <div
       ref={el}
@@ -139,15 +140,14 @@ function ToastItem({ toast: t, paused }: { readonly toast: Toast; readonly pause
         transition: "opacity, translate", duration: { default: "fast", open: "base" }, ease: "out",
       })}
     >
-      <span {...baseStyle({ display: "grid", h: "$text-body-line", placeItems: "center", my: 4, color: kind === "error" ? "danger" : kind === "warning" ? "warning" : kind === "success" ? "success" : "ink-secondary" })}><Icon /></span>
-      <div {...baseStyle({ grow: 1, minW: 0, py: 4, overflowWrap: "anywhere" })}>
+      <span {...baseStyle({ display: "grid", h: "$text-body-line", placeItems: "center", my: 7, color: kind === "error" ? "danger" : kind === "warning" ? "warning" : kind === "success" ? "success" : "ink-secondary" })}><Icon /></span>
+      <div {...baseStyle({ grow: 1, minW: 0, py: 7, overflowWrap: "anywhere" })}>
         {WORDS[kind] && <span {...hidden}>{WORDS[kind]}</span>}
         <div {...baseStyle({ fontWeight: detail ? 600 : undefined })}>{title}</div>
         {detail && <div {...baseStyle({ color: "ink-secondary" })}>{detail}</div>}
+        {detail && act}
       </div>
-      {action && (
-        <Button size="sm" {...baseStyle({ my: 2, alignSelf: "center" })} onClick={() => { close(); action.run(); }}>{action.label}</Button>
-      )}
+      {!detail && act}
       <IconButton label="Dismiss" tooltip={false} onClick={close}><CrossIcon size={14} /></IconButton>
     </div>
   );

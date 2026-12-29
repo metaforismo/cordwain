@@ -29,8 +29,16 @@ async function picture({ sheet, theme, press }) {
   await page.until(() => document.querySelector("#root")?.childElementCount > 0).catch((e) => { throw new Error(`${name} drew nothing: ${page.errors.join(" | ").slice(0, 1500) || e.message}`); });
   await force(page);
   if (press) {
-    await page.click(`css:#${press},[aria-label^="${press}"]`);
-    await page.sleep(500);
+    // An id, the start of a name or of the text. With "over " before it the pointer only rests there.
+    const over = press.startsWith("over ");
+    const found = await page.run((what) => {
+      const el = [...document.querySelectorAll("button,a,input,[role=treeitem],[role=option],[role=gridcell]")].find((e) => e.id === what || e.getAttribute("aria-label")?.startsWith(what) || e.textContent.startsWith(what));
+      el?.setAttribute("data-look", "");
+      return Boolean(el);
+    }, over ? press.slice(5) : press);
+    if (!found) throw new Error(`${name}: there is nothing called that`);
+    await (over ? page.hover("css:[data-look]") : page.click("css:[data-look]"));
+    await page.sleep(over ? 900 : 500);
     await page.shot(join(out, `${name}.png`));
   } else {
     await page.sleep(300);

@@ -38,6 +38,7 @@ export const EndIcon = /* @__PURE__ */ makeIcon("M6.2 4l4 4-4 4", true);
 export const StartIcon = /* @__PURE__ */ makeIcon("M9.8 4l-4 4 4 4", true);
 export const SearchIcon = /* @__PURE__ */ makeIcon("M7 11.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM10.2 10.2l3.5 3.5");
 export const WarnIcon = /* @__PURE__ */ makeIcon("M8 2.6l5.9 10.6H2.1zM8 6.4v3.3M8 10.8v1.4");
+export const StopIcon = /* @__PURE__ */ makeIcon("M5.6 2.4h4.8l3.2 3.2v4.8l-3.2 3.2H5.6l-3.2-3.2V5.6zM8 4.9v3.7M8 9.9v1.4");
 export const InfoIcon = /* @__PURE__ */ makeIcon("M8 13.7A5.7 5.7 0 1 0 8 2.3a5.7 5.7 0 0 0 0 11.4zM8 7.2v3.9M8 4.8v1.4");
 export const SpinnerIcon = /* @__PURE__ */ makeIcon("M13.5 8A5.5 5.5 0 1 1 8 2.5");
 export const CalendarIcon = /* @__PURE__ */ makeIcon("M2.7 4h10.6v9.3H2.7zM2.7 7h10.6M5.5 2v3.2M10.5 2v3.2");

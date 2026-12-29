@@ -390,8 +390,8 @@ export const sheet = [
     assert(Math.abs((await at()) - held) < 0.5, "it kept moving under the finger");
     await p.touch("touchMove", [{ x: head.x, y: head.y - 30 }]);
     await p.touch("touchMove", [{ x: head.x, y: head.y - 60 }]);
-    await p.sleep(40);
-    assert(Math.abs((await at()) - (held - 60)) < 12, `${await at()} after ${held}`);
+    // On a busy machine the second move takes longer than one frame to arrive.
+    await p.until((to) => Math.abs(new DOMMatrix(getComputedStyle(document.querySelector("dialog")).transform).m42 - to) < 12, held - 60);
     await p.touch("touchEnd");
   }),
   test("sheet: two heights, and its content scrolls once it is up", async (open) => {

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { baseStyle } from "../style";
 import { useDialog } from "../logic/dialog";
 import { useListbox } from "../logic/listbox";
@@ -10,12 +10,15 @@ import { Kbd } from "./kbd";
 import { hidden, row } from "./look";
 import { Marked } from "./marked";
 
+/** Height of the name of a group. */
+const HEADING = 30;
+
 export interface Command {
   readonly id: string;
   readonly label: string;
   /** Other words that should find it. */
   readonly keywords?: string;
-  /** Where it belongs, shown quietly at the end. */
+  /** Where it belongs: a heading over its commands, and beside them once someone is looking for something. */
   readonly group?: string;
   readonly icon?: ReactNode;
   readonly shortcut?: string;
@@ -63,9 +66,22 @@ function Body({ onClose, commands, placeholder = "Type a command", initialQuery 
       return { command, order, at: inLabel?.at ?? [], score: inLabel ? inLabel.score : elsewhere ? elsewhere.score - 2000 : null };
     });
     const some = all.filter((f): f is typeof f & { score: number } => f.score !== null);
-    return query.trim() ? some.sort((a, b) => b.score - a.score || a.order - b.order) : some;
+    if (query.trim()) return some.sort((a, b) => b.score - a.score || a.order - b.order);
+    const groups = [...new Set(commands.map((c) => c.group))];
+    return some.sort((a, b) => groups.indexOf(a.command.group) - groups.indexOf(b.command.group) || a.order - b.order);
   }, [commands, query]);
-  const rows = useVirtual({ count: found.length, size: height, scroller, padding: 6 });
+  const grouped = !query.trim();
+  /** What is drawn from the top: a heading as its text, a command as its place in `found`. */
+  const { lines, lineOf } = useMemo(() => {
+    const lines: (string | number)[] = [];
+    const lineOf = found.map(({ command }, i) => {
+      if (grouped && command.group && command.group !== found[i - 1]?.command.group) lines.push(command.group);
+      return lines.push(i) - 1;
+    });
+    return { lines, lineOf };
+  }, [found, grouped]);
+  const size = useCallback((line: number) => (typeof lines[line] === "string" ? HEADING : height), [lines, height]);
+  const rows = useVirtual({ count: lines.length, size, scroller, padding: 6 });
   const list = useListbox({
     count: found.length,
     labelOf: (i) => found[i]?.command.label ?? "",
@@ -73,7 +89,12 @@ function Body({ onClose, commands, placeholder = "Type a command", initialQuery 
     selected: -1,
     typing: false,
     loop: true,
-    reveal: rows.reveal,
+    // The first one brings its heading with it.
+    reveal: (i) => {
+      const line = lineOf[i] ?? -1;
+      if (typeof lines[line - 1] === "string") rows.reveal(line - 1);
+      rows.reveal(line);
+    },
     pageSize: () => Math.max(1, Math.floor((scroller.current?.clientHeight ?? 0) / height) - 1),
     onSelect: (i) => {
       const chosen = found[i]?.command;
@@ -122,8 +143,10 @@ function Body({ onClose, commands, placeholder = "Type a command", initialQuery 
       ) : (
         <div ref={scroller} {...list.listProps} aria-label={label} tabIndex={-1} {...baseStyle({ position: "relative", minH: 0, h: rows.total + 12, py: 6, px: 6, overflowX: "hidden", overflowY: "auto", overscrollBehavior: "contain", outline: "none" })}>
           <div role="presentation" {...baseStyle({ position: "relative", h: rows.total })}>
-            {found.slice(rows.start, rows.end).map(({ command, at }, n) => {
-              const i = rows.start + n;
+            {lines.slice(rows.start, rows.end).map((i, n) => {
+              const line = rows.start + n;
+              if (typeof i === "string") return <div key={`group ${i}`} aria-hidden="true" {...baseStyle({ position: "absolute", top: 0, insetX: 0, h: HEADING, display: "flex", alignItems: "flex-end", px: 9, pb: 5, text: "caption", color: "ink-tertiary", translate: `0 ${rows.top(line)}px` })}><span {...baseStyle({ truncate: true })}>{i}</span></div>;
+              const { command, at } = found[i]!;
               return (
                 <div
                   key={command.id}
@@ -133,11 +156,11 @@ function Body({ onClose, commands, placeholder = "Type a command", initialQuery 
                   onPointerDown={(e) => e.preventDefault()}
                   onPointerMove={(e) => e.pointerType === "mouse" && (e.movementX || e.movementY) && i !== list.active && list.start(i)}
                   onClick={() => list.choose(i)}
-                  {...baseStyle(row, { position: "absolute", top: 0, insetX: 0, w: "auto", minH: 0, py: 0, h: height, translate: `0 ${rows.top(i)}px`, gap: 10, bg: i === list.active ? "control" : "transparent", color: { disabled: "ink-tertiary" } })}
+                  {...baseStyle(row, { position: "absolute", top: 0, insetX: 0, w: "auto", minH: 0, py: 0, h: height, translate: `0 ${rows.top(line)}px`, gap: 10, bg: i === list.active ? "control" : "transparent", color: { disabled: "ink-tertiary" } })}
                 >
                   {command.icon && <span {...baseStyle({ display: "grid", placeItems: "center", w: 16, shrink: 0, color: "ink-secondary" })}>{command.icon}</span>}
                   <span {...baseStyle({ grow: 1, truncate: true })}><Marked text={command.label} at={at} /></span>
-                  {command.group && <span {...baseStyle({ shrink: 0, text: "caption", color: "ink-tertiary" })}>{command.group}</span>}
+                  {command.group && <span {...(grouped ? hidden : baseStyle({ shrink: 0, text: "caption", color: "ink-tertiary" }))}>{command.group}</span>}
                   {command.shortcut && <Kbd keys={command.shortcut} plain />}
                 </div>
               );

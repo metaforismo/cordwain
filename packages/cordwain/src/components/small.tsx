@@ -57,7 +57,7 @@ export function Avatar({ name, src, size = 24, kind = "person", present = false,
       {src && broken !== src ? (
         <img src={src} alt="" draggable={false} onError={() => setBroken(src)} {...baseStyle({ size: "100%", objectFit: "cover", r: round ? "full" : size / 4, display: "block" })} />
       ) : size > 20 ? initials(name) : initials(name.trim().split(/\s/)[0] ?? "")}
-      {present && <span {...baseStyle({ position: "absolute", bottom: -1, end: -1, size: size / 3, r: "full", bg: "success", outline: "2px overlay" })} />}
+      {present && <span {...baseStyle({ position: "absolute", bottom: -1, end: -1, size: Math.max(8, Math.round(size / 4)), r: "full", bg: "success", outline: "2px overlay" })} />}
     </span>
   );
 }

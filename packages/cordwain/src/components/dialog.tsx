@@ -17,6 +17,8 @@ export interface DialogProps extends Classes {
   readonly width?: number;
   /** False: only its own buttons close it, and there is no cross. */
   readonly dismissable?: boolean;
+  /** A question that interrupts: a screen reader reads all of it at once. */
+  readonly alert?: boolean;
 }
 
 const surface = baseStyle({ bg: "overlay", color: "ink", text: "body", font: "ui", textAlign: "start", whiteSpace: "normal", cursor: "auto", userSelect: "text", overflow: "hidden", outline: "none" });
@@ -40,12 +42,13 @@ function Head({ title, titleId, onClose, center = false }: { readonly title: str
 }
 
 /** Stops everything for one question or one task. */
-export function Dialog({ open, onClose, title, description, children, footer, width = 480, dismissable = true, className, style }: DialogProps) {
-  const dialog = useDialog({ open, onClose, dismissable });
+export function Dialog({ open, onClose, title, description, children, footer, width = 480, dismissable = true, alert = false, className, style }: DialogProps) {
+  const dialog = useDialog({ open, onClose, dismissable, escape: dismissable || alert });
   if (!dialog.mounted) return null;
   return (
     <dialog
       {...dialog.dialogProps}
+      role={alert ? "alertdialog" : undefined}
       aria-describedby={description ? dialog.descriptionId : undefined}
       {...baseStyle(surface, backdrop, {
         display: { default: "none", open: "flex" }, flexDirection: "column", position: "fixed", inset: 0, m: "auto", p: 0, w: width, h: "fit-content", maxW: "calc(100vw - 24px)", maxH: "calc(100dvh - 32px)", border: "line-strong", r: "xl", shadow: "dialog", z: "dialog",
@@ -63,7 +66,7 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
   );
 }
 
-export interface SheetProps extends Omit<DialogProps, "width" | "dismissable"> {
+export interface SheetProps extends Omit<DialogProps, "width" | "dismissable" | "alert"> {
   readonly side?: "bottom" | "start" | "end";
   /** Heights it rests at, as parts of the whole, smallest first. Only for a sheet from below. */
   readonly stops?: readonly number[];

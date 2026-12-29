@@ -29,13 +29,15 @@ export interface DialogOptions {
   readonly onClose: () => void;
   /** False: only its own buttons close it. For something that must be answered. */
   readonly dismissable?: boolean;
+  /** Whether Escape closes it. Default: as `dismissable`. A question takes it for "no", while a press beside it is no answer. */
+  readonly escape?: boolean;
   /** Replaces hiding at once, for a panel that moves away first. */
   readonly leave?: (dialog: HTMLElement, close: () => void) => void;
   readonly enter?: (dialog: HTMLElement) => void;
 }
 
 /** The browser's modal dialog: the rest of the page cannot be reached, and the focus goes back when it closes. */
-export function useDialog({ open, onClose, dismissable = true, leave, enter }: DialogOptions) {
+export function useDialog({ open, onClose, dismissable = true, escape = dismissable, leave, enter }: DialogOptions) {
   const ref = useRef<HTMLDialogElement>(null);
   const pressed = useRef(false);
   const id = useId();
@@ -43,6 +45,12 @@ export function useDialog({ open, onClose, dismissable = true, leave, enter }: D
     setModal(el, false);
     if (el instanceof HTMLDialogElement && el.open) el.close();
   };
+  // First of all, so that a popover this was opened from sees where the focus goes and stays to take it back.
+  useLayer(open, {
+    close: () => escape && onClose(),
+    contains: (node) => ref.current?.contains(node) ?? false,
+    outside: "keep",
+  });
   const mounted = usePresence(
     open,
     ref,
@@ -76,11 +84,6 @@ export function useDialog({ open, onClose, dismissable = true, leave, enter }: D
     };
   }, [mounted]);
   useScrollLock(open);
-  useLayer(open, {
-    close: () => dismissable && onClose(),
-    contains: (node) => ref.current?.contains(node) ?? false,
-    outside: "keep",
-  });
   const onBackdrop = (e: { target: EventTarget; currentTarget: EventTarget; clientX: number; clientY: number }) => {
     if (e.target !== e.currentTarget || !ref.current) return false;
     const box = ref.current.getBoundingClientRect();
