@@ -98,3 +98,6 @@ export function apca(text: string, ground: string): number {
   const raw = g > t ? (g ** 0.56 - t ** 0.57) * 1.14 : (g ** 0.65 - t ** 0.62) * 1.14;
   return Math.abs(raw) < 0.1 ? 0 : (Math.abs(raw) - 0.027) * 100;
 }
+
+/** Something given from outside that cannot be used. Its message is for the person who gave it. */
+export class Unreadable extends Error {}

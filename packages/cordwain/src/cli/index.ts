@@ -10,13 +10,14 @@ import { fileURLToPath } from "node:url";
 import { defaultConfig, type Config } from "../style/config";
 import { findRelativeImports, formatDiagnostics, resolveLocalFile } from "../compiler/session";
 import { getWasmCompiler, type CompileTarget, type Diagnostic } from "../compiler/wasm";
+import { THEME_HELP, themeCommand } from "../theme/command";
 
 const HELP = `Cordwain compiler CLI
 
   cordwain check [paths...] [--json] [--fix] [--config file.json] [--target web|native|ios|android|host]
   cordwain explain <file>:<line>[:<col>] [--json] [--ir] [--config file.json] [--target web|native|ios|android|host]
   cordwain matrix [--json]
-`;
+${THEME_HELP}`;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SOURCE_EXTS = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"]);
@@ -263,6 +264,7 @@ export function runCli(argv: readonly string[]): number {
     process.stdout.write(HELP);
     return 0;
   }
+  if (argv[0] === "theme") return themeCommand(argv.slice(1));
   const nativeBin = findNativeBinary();
   if (nativeBin) {
     const res = spawnSync(nativeBin, [...argv], { stdio: "inherit" });

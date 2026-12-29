@@ -81,6 +81,16 @@ at once (`Glide`), so a sheet goes on smoothly while the page is busy with somet
 it is at any moment is known from the clock. Only what a browser cannot move by itself, such as how far a carousel is
 scrolled, is moved by a script (`Spring`). Neither bounces unless it was thrown.
 
+## A theme of your own
+
+`cordwain theme "#0A84FF"` makes a whole theme, light and dark, from the accent; a second colour is the thread, a third the
+ground. The default theme is the recipe: how light each surface and each text is, and how strong. What is given stays as it
+is wherever its text can be read, with white or with dark text, whichever moves it less. Every text is measured on every
+surface with WCAG 2 (4.5, the main text 7) and with APCA (Lc 55 where most is read, 45 under a pointer), and every move is
+said with its reason. A colour that can be read but is weak in another way, such as a pale yellow button on white, stays and
+is remarked on: that is a decision for a person. `--check` measures a config, `--import` and `--format tokens` speak the W3C
+token format.
+
 ## When the system decides the colours
 
 With forced colours every surface is the system's. Gradients and shadows are gone, so nothing may depend on them. `accent`, `thread` and `focus` become the system's own colour for what is chosen, and a seam becomes one line of it. What is on or chosen gets a 2 px edge in that colour, not a fill: the system paints a plate behind text, and on a fill that looks like a mistake.

@@ -1,6 +1,6 @@
 // Takes pictures of the sheets in site/sheets, for a person to look at:
-// node test/browser/look.mjs out-folder core [light,dark] [--width=1080] [--rtl] [--touch] [--forced] [--do=menu]
-import { mkdirSync, writeFileSync } from "node:fs";
+// node test/browser/look.mjs out-folder core [light,dark] [--width=1080] [--rtl] [--touch] [--forced] [--do=menu] [--css=theme.css]
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { launch } from "./chrome.mjs";
 
@@ -28,6 +28,8 @@ async function picture({ sheet, theme, press }) {
   const page = await chrome.open(`${base}?s=${sheet}&theme=${theme}${flags.rtl ? "&rtl" : ""}`, { width, height: step, dpr: Number(flags.dpr ?? 2), touch: Boolean(flags.touch) });
   await page.until(() => document.querySelector("#root")?.childElementCount > 0).catch((e) => { throw new Error(`${name} drew nothing: ${page.errors.join(" | ").slice(0, 1500) || e.message}`); });
   if (flags.forced) await page.cdp("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }, { name: "prefers-color-scheme", value: theme === "dark" ? "dark" : "light" }] });
+  // A theme that is not in the site, as `cordwain theme --format css` writes it.
+  if (flags.css) await page.run((css) => { document.head.append(Object.assign(document.createElement("style"), { textContent: css })); }, readFileSync(flags.css, "utf8"));
   await force(page);
   if (press) {
     // An id, the start of a name or of the text. With "over " before it the pointer only rests there.
