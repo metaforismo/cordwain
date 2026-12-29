@@ -2190,6 +2190,10 @@ pub fn build_native_entry(id: String, origin: Origin, atoms: &[NativeAtom]) -> N
     // If base_light has a static `fontSize` and `base_dyn` has `LineHeightFactor`, resolve directly!
     resolve_static_line_height(&mut base_light, &mut base_dark, &mut base_dyn);
 
+    // Collapse uniform 4-side borders (`borderTop*` == `borderBottom*` == `borderStart*` == `borderEnd*`)
+    // into RN shorthand `borderWidth` / `borderColor` for smaller tables and idiomatic RN StyleSheet output.
+    collapse_uniform_borders(&mut base_light, &mut base_dark, &mut base_themes, &mut base_tokens);
+
     // Ensure every configured theme has full base props merged cleanly when scheme_dependent.
     if scheme_dependent {
         for (tn, tm) in &mut base_themes {
@@ -2201,7 +2205,10 @@ pub fn build_native_entry(id: String, origin: Origin, atoms: &[NativeAtom]) -> N
     }
 
     // Sort rules by `(order, conditions)` ascending so later higher-precedence rules override earlier ones!
-    let rules: Vec<NativeCondRule> = cond_groups.into_values().collect();
+    let mut rules: Vec<NativeCondRule> = cond_groups.into_values().collect();
+    for rule in &mut rules {
+        collapse_uniform_borders(&mut rule.light, &mut rule.dark, &mut rule.themes, &mut rule.tokens);
+    }
 
     NativeTableEntry {
         id,
@@ -2220,6 +2227,92 @@ pub fn build_native_entry(id: String, origin: Origin, atoms: &[NativeAtom]) -> N
         cond_longhands,
         slots,
     }
+}
+
+fn collapse_four_sides(
+    sides: [&str; 4],
+    shorthand: &str,
+    light: &mut BTreeMap<String, NativeVal>,
+    dark: &mut BTreeMap<String, NativeVal>,
+    themes: &mut BTreeMap<String, BTreeMap<String, NativeVal>>,
+    tokens: &mut BTreeMap<String, TokenBinding>,
+) {
+    let Some(v0) = light.get(sides[0]).cloned() else {
+        return;
+    };
+    if !sides[1..].iter().all(|k| light.get(*k) == Some(&v0)) {
+        return;
+    }
+    let d0 = dark.get(sides[0]).cloned();
+    if d0.is_some() && !sides[1..].iter().all(|k| dark.get(*k) == d0.as_ref()) {
+        return;
+    }
+    for tm in themes.values() {
+        if let Some(t0) = tm.get(sides[0]) {
+            if !sides[1..].iter().all(|k| tm.get(*k) == Some(t0)) {
+                return;
+            }
+        } else if sides[1..].iter().any(|k| tm.contains_key(*k)) {
+            return;
+        }
+    }
+    let tok0 = tokens.get(sides[0]).cloned();
+    if tok0.is_some() && !sides[1..].iter().all(|k| tokens.get(*k) == tok0.as_ref()) {
+        return;
+    }
+    if tok0.is_none() && sides[1..].iter().any(|k| tokens.contains_key(*k)) {
+        return;
+    }
+
+    let theme_vals: Vec<(String, NativeVal)> = themes
+        .iter()
+        .filter_map(|(tn, tm)| tm.get(sides[0]).cloned().map(|v| (tn.clone(), v)))
+        .collect();
+
+    for k in sides {
+        light.remove(k);
+        dark.remove(k);
+        tokens.remove(k);
+        for tm in themes.values_mut() {
+            tm.remove(k);
+        }
+    }
+    light.insert(shorthand.to_string(), v0);
+    if let Some(dv) = d0 {
+        dark.insert(shorthand.to_string(), dv);
+    }
+    for (tn, tv) in theme_vals {
+        if let Some(tm) = themes.get_mut(&tn) {
+            tm.insert(shorthand.to_string(), tv);
+        }
+    }
+    if let Some(tb) = tok0 {
+        tokens.insert(shorthand.to_string(), tb);
+    }
+}
+
+fn collapse_uniform_borders(
+    light: &mut BTreeMap<String, NativeVal>,
+    dark: &mut BTreeMap<String, NativeVal>,
+    themes: &mut BTreeMap<String, BTreeMap<String, NativeVal>>,
+    tokens: &mut BTreeMap<String, TokenBinding>,
+) {
+    collapse_four_sides(
+        ["borderTopWidth", "borderBottomWidth", "borderStartWidth", "borderEndWidth"],
+        "borderWidth",
+        light,
+        dark,
+        themes,
+        tokens,
+    );
+    collapse_four_sides(
+        ["borderTopColor", "borderBottomColor", "borderStartColor", "borderEndColor"],
+        "borderColor",
+        light,
+        dark,
+        themes,
+        tokens,
+    );
 }
 
 fn resolve_static_line_height(

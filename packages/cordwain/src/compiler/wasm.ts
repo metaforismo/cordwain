@@ -145,8 +145,8 @@ function findWasmPath(): string {
   const candidates = [
     resolve(here, "./compiler.wasm"),
     resolve(here, "../compiler.wasm"),
-    resolve(here, "../../dist/compiler.wasm"),
     resolve(here, "../../compiler.wasm"),
+    resolve(here, "../../dist/compiler.wasm"),
   ];
   for (const path of candidates) {
     if (existsSync(path)) return path;

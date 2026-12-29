@@ -139,19 +139,30 @@ export interface InteractionState {
   readonly enter?: boolean;
 }
 
+export type SlottedEntry = readonly [FrozenTableEntry, readonly unknown[]];
+
+/** One compiler run whose sibling entries already resolved overrides at build time (no cross-reset). */
+export interface NativeBundle {
+  readonly __cwBundle: true;
+  readonly items: readonly (FrozenTableEntry | SlottedEntry)[];
+}
+
+export type NativeDescriptor = FrozenTableEntry | SlottedEntry | NativeBundle;
+
 export interface NativeStyleProps {
   readonly style?: RNStyle | readonly (RNStyle | undefined | null | false)[];
   readonly numberOfLines?: number;
   readonly ellipsizeMode?: string;
-  readonly __cw?: FrozenTableEntry | readonly (FrozenTableEntry | SlottedEntry)[];
+  readonly __cw?: NativeDescriptor | readonly NativeDescriptor[];
+  readonly __slots?: readonly unknown[];
   readonly __motion?: Readonly<Record<string, string>>;
   readonly [key: string]: unknown;
 }
 
-export type SlottedEntry = readonly [FrozenTableEntry, readonly unknown[]];
 export type MergeableNativeInput =
   | FrozenTableEntry
   | SlottedEntry
+  | NativeBundle
   | NativeStyleProps
   | null
   | undefined
@@ -545,6 +556,54 @@ function pickBaseStyle(
   return env.scheme === "dark" ? obj.dark : obj.light;
 }
 
+function evalBaseOfEntry(
+  entry: FrozenTableEntry,
+  env: NativeEnv,
+  slots: readonly unknown[] | undefined,
+  out: Record<string, NativeStyleValue>,
+): void {
+  const base = pickBaseStyle(entry, env);
+  if (base) Object.assign(out, base);
+  if (env.customTokens && entry.tok) {
+    for (const [prop, tb] of Object.entries(entry.tok)) {
+      const v = evalTokenBinding(tb, env);
+      if (v !== undefined) out[prop] = v;
+    }
+  }
+  if (entry.dyn) {
+    const fs = typeof out.fontSize === "number" ? out.fontSize : undefined;
+    for (const [prop, spec] of Object.entries(entry.dyn)) {
+      out[prop] = evalDynVal(spec, env, fs);
+    }
+  }
+  if (entry.slots && slots) {
+    for (let i = 0; i < entry.slots.length; i++) {
+      const sp = entry.slots[i]!;
+      if (sp.c && sp.c.length > 0) continue;
+      const val = evalSlotValue(slots[i], sp, env);
+      if (val !== undefined) out[sp.p] = val;
+    }
+  }
+}
+
+function evalRuleProps(rule: FrozenCondRule, env: NativeEnv, currentFontSize?: number): Record<string, NativeStyleValue> {
+  const rs = pickBaseStyle(rule, env);
+  const out: Record<string, NativeStyleValue> = rs ? { ...rs } : {};
+  if (env.customTokens && rule.tok) {
+    for (const [prop, tb] of Object.entries(rule.tok)) {
+      const v = evalTokenBinding(tb, env);
+      if (v !== undefined) out[prop] = v;
+    }
+  }
+  if (rule.dyn) {
+    const fs = typeof out.fontSize === "number" ? out.fontSize : currentFontSize;
+    for (const [prop, spec] of Object.entries(rule.dyn)) {
+      out[prop] = evalDynVal(spec, env, fs);
+    }
+  }
+  return out;
+}
+
 /**
  * Resolves a frozen `FrozenTableEntry` to an RN `StyleSheet` object.
  * Fast path: returns the pre-frozen `StyleSheet.create` reference directly with ZERO allocations
@@ -570,47 +629,60 @@ export function resolveStyle(
     return base;
   }
 
-  const out: Record<string, NativeStyleValue> = base ? { ...base } : {};
+  const out: Record<string, NativeStyleValue> = {};
+  evalBaseOfEntry(entry, env, slots, out);
 
-  if (hasCustom && entry.tok) {
-    for (const [prop, tb] of Object.entries(entry.tok)) {
-      const v = evalTokenBinding(tb, env);
-      if (v !== undefined) out[prop] = v;
-    }
-  }
-  if (entry.dyn) {
-    const fs = typeof out.fontSize === "number" ? out.fontSize : undefined;
-    for (const [prop, spec] of Object.entries(entry.dyn)) {
-      out[prop] = evalDynVal(spec, env, fs);
-    }
-  }
-  if (entry.rules) {
-    for (let i = 0; i < entry.rules.length; i++) {
-      const rule = entry.rules[i]!;
-      if (!matchAllConditions(rule.c, env, state)) continue;
-      const rs = pickBaseStyle(rule, env);
-      if (rs) Object.assign(out, rs);
-      if (env.customTokens && rule.tok) {
-        for (const [prop, tb] of Object.entries(rule.tok)) {
-          const v = evalTokenBinding(tb, env);
-          if (v !== undefined) out[prop] = v;
-        }
-      }
-      if (rule.dyn) {
-        const fs = typeof out.fontSize === "number" ? out.fontSize : undefined;
-        for (const [prop, spec] of Object.entries(rule.dyn)) {
-          out[prop] = evalDynVal(spec, env, fs);
-        }
-      }
-    }
-  }
+  // Collect conditional slots (if any) so rules and conditional slots apply in exact rank order.
+  let condSlots: { readonly r: string; readonly p: string; readonly v: NativeStyleValue }[] | undefined;
   if (entry.slots && slots) {
     for (let i = 0; i < entry.slots.length; i++) {
       const sp = entry.slots[i]!;
+      if (!sp.c || sp.c.length === 0) continue;
       if (!matchAllConditions(sp.c, env, state)) continue;
       const val = evalSlotValue(slots[i], sp, env);
-      if (val !== undefined) out[sp.p] = val;
+      if (val !== undefined) {
+        (condSlots ??= []).push({ r: sp.r, p: sp.p, v: val });
+      }
     }
+  }
+
+  if (!condSlots) {
+    if (entry.rules) {
+      for (let i = 0; i < entry.rules.length; i++) {
+        const rule = entry.rules[i]!;
+        if (!matchAllConditions(rule.c, env, state)) continue;
+        const fs = typeof out.fontSize === "number" ? out.fontSize : undefined;
+        Object.assign(out, evalRuleProps(rule, env, fs));
+      }
+    }
+  } else {
+    const items: { readonly r: string; readonly seq: number; readonly apply: () => void }[] = [];
+    let seq = 0;
+    if (entry.rules) {
+      for (let i = 0; i < entry.rules.length; i++) {
+        const rule = entry.rules[i]!;
+        if (!matchAllConditions(rule.c, env, state)) continue;
+        items.push({
+          r: rule.r,
+          seq: seq++,
+          apply: () => {
+            const fs = typeof out.fontSize === "number" ? out.fontSize : undefined;
+            Object.assign(out, evalRuleProps(rule, env, fs));
+          },
+        });
+      }
+    }
+    for (const cs of condSlots) {
+      items.push({
+        r: cs.r,
+        seq: seq++,
+        apply: () => {
+          out[cs.p] = cs.v;
+        },
+      });
+    }
+    items.sort((a, b) => (a.r < b.r ? -1 : a.r > b.r ? 1 : a.seq - b.seq));
+    for (const it of items) it.apply();
   }
   return out;
 }
@@ -635,6 +707,7 @@ export function resolveProps(
   const env = envOrNull ?? getNativeEnv();
   const style = resolveStyle(entry, env, slots, state);
   const props: Record<string, unknown> = { style, __cw: entry };
+  if (slots) props.__slots = slots;
   if (entry.props) Object.assign(props, entry.props);
   if (entry.motion) props.__motion = entry.motion;
   if (entry.rules) {
@@ -653,12 +726,216 @@ function isFrozenEntry(x: unknown): x is FrozenTableEntry {
 }
 
 function isSlottedEntry(x: unknown): x is SlottedEntry {
-  return Array.isArray(x) && x.length === 2 && isFrozenEntry(x[0]);
+  return (
+    Array.isArray(x) &&
+    x.length === 2 &&
+    isFrozenEntry(x[0]) &&
+    Array.isArray(x[1]) &&
+    !isFrozenEntry(x[1][0])
+  );
 }
 
-/** Combines multiple frozen table entries (for branches/variants) without dropping their descriptors. */
-export function mergeEntries(...items: readonly (FrozenTableEntry | SlottedEntry | null | undefined | false)[]): NativeStyleProps {
-  return mergeNative(null, ...items);
+function isNativeBundle(x: unknown): x is NativeBundle {
+  return Boolean(x && typeof x === "object" && "__cwBundle" in x);
+}
+
+/**
+ * Combines sibling entries belonging to ONE compiler run (e.g. static atoms + conditional branches)
+ * without cross-resetting each other; overrides within the run were already resolved at compile time.
+ */
+export function mergeEntries(
+  ...items: readonly (FrozenTableEntry | SlottedEntry | NativeBundle | null | undefined | false)[]
+): NativeBundle | null {
+  const flat: (FrozenTableEntry | SlottedEntry)[] = [];
+  for (const item of items) {
+    if (!item) continue;
+    if (isNativeBundle(item)) {
+      for (const sub of item.items) flat.push(sub);
+    } else {
+      flat.push(item);
+    }
+  }
+  if (flat.length === 0) return null;
+  return { __cwBundle: true, items: flat };
+}
+
+type MergeChunk = NativeDescriptor | NativeStyleProps;
+
+interface CollectedCondDecl {
+  readonly o: 0 | 1;
+  readonly r: string;
+  readonly chunkIdx: number;
+  readonly seq: number;
+  readonly prop: string;
+  readonly val: NativeStyleValue;
+}
+
+/**
+ * Evaluates a list of ordered chunks with exact Cordwain IR cascade semantics:
+ * 1. Within a single `NativeBundle` (one compiler run), siblings do not reset each other.
+ * 2. Across separate chunks (right-to-left, like web `join()`), an unconditional property
+ *    in a later chunk resets earlier unconditional AND conditional rules on that property
+ *    within the same origin; a conditional rule shadows earlier rules with the same `(prop, condKey)`.
+ * 3. `app` (`o === 1`) always beats `base` (`o === 0`).
+ * 4. Within each origin, unconditional base declarations apply before conditional declarations,
+ *    and conditional declarations apply in ascending `(rank, chunkIndex)` order.
+ */
+function evaluateChunks(
+  chunks: readonly MergeChunk[],
+  descriptors: readonly NativeDescriptor[],
+  env: NativeEnv,
+  state?: InteractionState,
+): NativeStyleProps {
+  const replaced: [Set<string>, Set<string>] = [new Set(), new Set()];
+  const taken: [Set<string>, Set<string>] = [new Set(), new Set()];
+
+  const uncondByOrigin: [Map<string, NativeStyleValue>, Map<string, NativeStyleValue>] = [new Map(), new Map()];
+  const condDecls: CollectedCondDecl[] = [];
+  const extra: Record<string, unknown> = {};
+  let motion: Record<string, string> | undefined;
+  let seq = 0;
+
+  const collectLeaf = (
+    entry: FrozenTableEntry,
+    slots: readonly unknown[] | undefined,
+    chunkIdx: number,
+    hereUncond: [Set<string>, Set<string>],
+    hereCond: [Set<string>, Set<string>],
+  ): void => {
+    const o = entry.o;
+    const baseOut: Record<string, NativeStyleValue> = {};
+    evalBaseOfEntry(entry, env, slots, baseOut);
+    for (const [prop, val] of Object.entries(baseOut)) {
+      hereUncond[o].add(prop);
+      if (!replaced[o].has(prop) && !uncondByOrigin[o].has(prop)) {
+        uncondByOrigin[o].set(prop, val);
+      }
+    }
+    const baseFs = typeof baseOut.fontSize === "number" ? baseOut.fontSize : undefined;
+
+    if (entry.rules) {
+      for (let i = 0; i < entry.rules.length; i++) {
+        const rule = entry.rules[i]!;
+        const condKey = rule.c.join("+");
+        const matched = matchAllConditions(rule.c, env, state);
+        const rProps = evalRuleProps(rule, env, baseFs);
+        for (const [prop, val] of Object.entries(rProps)) {
+          const slotKey = `${prop}|${condKey}`;
+          hereCond[o].add(slotKey);
+          if (matched && !replaced[o].has(prop) && !taken[o].has(slotKey)) {
+            condDecls.push({ o, r: rule.r, chunkIdx, seq: seq++, prop, val });
+          }
+        }
+      }
+    }
+
+    if (entry.slots && slots) {
+      for (let i = 0; i < entry.slots.length; i++) {
+        const sp = entry.slots[i]!;
+        if (!sp.c || sp.c.length === 0) continue;
+        const val = evalSlotValue(slots[i], sp, env);
+        if (val === undefined) continue;
+        const condKey = sp.c.join("+");
+        const slotKey = `${sp.p}|${condKey}`;
+        hereCond[o].add(slotKey);
+        if (matchAllConditions(sp.c, env, state) && !replaced[o].has(sp.p) && !taken[o].has(slotKey)) {
+          condDecls.push({ o, r: sp.r, chunkIdx, seq: seq++, prop: sp.p, val });
+        }
+      }
+    }
+  };
+
+  // Walk chunks right-to-left (mirrors web `helpers.ts` `join()`).
+  for (let idx = chunks.length - 1; idx >= 0; idx--) {
+    const chunk = chunks[idx]!;
+    const hereUncond: [Set<string>, Set<string>] = [new Set(), new Set()];
+    const hereCond: [Set<string>, Set<string>] = [new Set(), new Set()];
+
+    if (isFrozenEntry(chunk)) {
+      collectLeaf(chunk, undefined, idx, hereUncond, hereCond);
+    } else if (isSlottedEntry(chunk)) {
+      collectLeaf(chunk[0], chunk[1], idx, hereUncond, hereCond);
+    } else if (isNativeBundle(chunk)) {
+      for (const item of chunk.items) {
+        if (isFrozenEntry(item)) collectLeaf(item, undefined, idx, hereUncond, hereCond);
+        else collectLeaf(item[0], item[1], idx, hereUncond, hereCond);
+      }
+    } else {
+      const st = chunk.style;
+      const flatStyle: Record<string, NativeStyleValue> = {};
+      if (st) {
+        if (Array.isArray(st)) {
+          for (const sub of st) {
+            if (sub && typeof sub === "object") Object.assign(flatStyle, sub);
+          }
+        } else if (typeof st === "object") {
+          Object.assign(flatStyle, st);
+        }
+      }
+      for (const [prop, val] of Object.entries(flatStyle)) {
+        hereUncond[1].add(prop);
+        if (!replaced[1].has(prop) && !uncondByOrigin[1].has(prop)) {
+          uncondByOrigin[1].set(prop, val);
+        }
+      }
+    }
+
+    for (const o of [0, 1] as const) {
+      for (const k of hereUncond[o]) replaced[o].add(k);
+      for (const k of hereCond[o]) taken[o].add(k);
+    }
+  }
+
+  // Apply extra RN props & motion left-to-right (later wins).
+  const applyMeta = (entry: FrozenTableEntry): void => {
+    if (entry.props) Object.assign(extra, entry.props);
+    if (entry.motion) motion = { ...(motion ?? {}), ...entry.motion };
+    if (entry.rules) {
+      for (const rule of entry.rules) {
+        if (!matchAllConditions(rule.c, env, state)) continue;
+        if (rule.props) Object.assign(extra, rule.props);
+        if (rule.motion) motion = { ...(motion ?? {}), ...rule.motion };
+      }
+    }
+  };
+  for (const chunk of chunks) {
+    if (isFrozenEntry(chunk)) applyMeta(chunk);
+    else if (isSlottedEntry(chunk)) applyMeta(chunk[0]);
+    else if (isNativeBundle(chunk)) {
+      for (const item of chunk.items) applyMeta(isFrozenEntry(item) ? item : item[0]);
+    } else {
+      if (chunk.numberOfLines !== undefined) extra.numberOfLines = chunk.numberOfLines;
+      if (chunk.ellipsizeMode !== undefined) extra.ellipsizeMode = chunk.ellipsizeMode;
+      if (chunk.__motion) motion = { ...(motion ?? {}), ...chunk.__motion };
+    }
+  }
+
+  condDecls.sort((a, b) =>
+    a.o !== b.o
+      ? a.o - b.o
+      : a.r < b.r
+        ? -1
+        : a.r > b.r
+          ? 1
+          : a.chunkIdx !== b.chunkIdx
+            ? a.chunkIdx - b.chunkIdx
+            : a.seq - b.seq,
+  );
+
+  const mergedStyle: Record<string, NativeStyleValue> = {};
+  for (const o of [0, 1] as const) {
+    for (const [k, v] of uncondByOrigin[o]) mergedStyle[k] = v;
+    for (const d of condDecls) {
+      if (d.o === o) mergedStyle[d.prop] = d.val;
+    }
+  }
+
+  return {
+    ...extra,
+    style: Object.keys(mergedStyle).length > 0 ? mergedStyle : undefined,
+    ...(motion ? { __motion: motion } : {}),
+    ...(descriptors.length > 0 ? { __cw: descriptors } : {}),
+  };
 }
 
 /**
@@ -666,25 +943,21 @@ export function mergeEntries(...items: readonly (FrozenTableEntry | SlottedEntry
  * with exact IR precedence:
  * 1. `app` (`o === 1`) always beats `base` (`o === 0`).
  * 2. Later argument beats earlier argument.
- * 3. Unconditional longhands in a later entry clear earlier conditioned rules on that longhand.
+ * 3. Unconditional longhands in a later argument clear earlier conditioned rules on that longhand.
  */
 export function mergeNative(
   envOrNull: NativeEnv | null,
   ...inputs: readonly MergeableNativeInput[]
 ): NativeStyleProps {
   const env = envOrNull ?? getNativeEnv();
-  const baseParts: (FrozenTableEntry | SlottedEntry | NativeStyleProps)[] = [];
-  const appParts: (FrozenTableEntry | SlottedEntry | NativeStyleProps)[] = [];
-  const descriptors: (FrozenTableEntry | SlottedEntry)[] = [];
+  const chunks: MergeChunk[] = [];
+  const descriptors: NativeDescriptor[] = [];
 
   const pushInput = (item: MergeableNativeInput): void => {
     if (!item) return;
-    if (isFrozenEntry(item)) {
+    if (isFrozenEntry(item) || isSlottedEntry(item) || isNativeBundle(item)) {
       descriptors.push(item);
-      (item.o === 0 ? baseParts : appParts).push(item);
-    } else if (isSlottedEntry(item)) {
-      descriptors.push(item);
-      (item[0].o === 0 ? baseParts : appParts).push(item);
+      chunks.push(item);
     } else if (typeof item === "object") {
       const cw = (item as NativeStyleProps).__cw;
       if (cw) {
@@ -693,59 +966,21 @@ export function mergeNative(
           return;
         }
         if (isFrozenEntry(cw)) {
+          const sl = (item as NativeStyleProps).__slots;
+          pushInput(sl ? [cw, sl] : cw);
+          return;
+        }
+        if (isSlottedEntry(cw) || isNativeBundle(cw)) {
           pushInput(cw);
           return;
         }
       }
-      appParts.push(item);
+      chunks.push(item);
     }
   };
 
   for (const inp of inputs) pushInput(inp);
-
-  const mergedStyle: Record<string, NativeStyleValue> = {};
-  const extra: Record<string, unknown> = {};
-  let motion: Record<string, string> | undefined;
-
-  const applyOne = (part: FrozenTableEntry | SlottedEntry | NativeStyleProps, state?: InteractionState): void => {
-    if (isFrozenEntry(part)) {
-      const p = resolveProps(part, env, undefined, state);
-      if (p.style && !Array.isArray(p.style)) Object.assign(mergedStyle, p.style);
-      if (p.numberOfLines !== undefined) extra.numberOfLines = p.numberOfLines;
-      if (p.ellipsizeMode !== undefined) extra.ellipsizeMode = p.ellipsizeMode;
-      if (p.__motion) motion = { ...(motion ?? {}), ...p.__motion };
-    } else if (isSlottedEntry(part)) {
-      const p = resolveProps(part[0], env, part[1], state);
-      if (p.style && !Array.isArray(p.style)) Object.assign(mergedStyle, p.style);
-      if (p.numberOfLines !== undefined) extra.numberOfLines = p.numberOfLines;
-      if (p.ellipsizeMode !== undefined) extra.ellipsizeMode = p.ellipsizeMode;
-      if (p.__motion) motion = { ...(motion ?? {}), ...p.__motion };
-    } else {
-      const st = part.style;
-      if (st) {
-        if (Array.isArray(st)) {
-          for (const sub of st) {
-            if (sub && typeof sub === "object") Object.assign(mergedStyle, sub);
-          }
-        } else if (typeof st === "object") {
-          Object.assign(mergedStyle, st);
-        }
-      }
-      if (part.numberOfLines !== undefined) extra.numberOfLines = part.numberOfLines;
-      if (part.ellipsizeMode !== undefined) extra.ellipsizeMode = part.ellipsizeMode;
-      if (part.__motion) motion = { ...(motion ?? {}), ...part.__motion };
-    }
-  };
-
-  for (const p of baseParts) applyOne(p);
-  for (const p of appParts) applyOne(p);
-
-  return {
-    ...extra,
-    style: Object.keys(mergedStyle).length > 0 ? mergedStyle : undefined,
-    ...(motion ? { __motion: motion } : {}),
-    ...(descriptors.length > 0 ? { __cw: descriptors } : {}),
-  };
+  return evaluateChunks(chunks, descriptors, env);
 }
 
 /**
@@ -761,30 +996,13 @@ export function evaluateNativeProps(
   if (!input) return { style: undefined };
   if (isFrozenEntry(input)) return resolveProps(input, env, undefined, state);
   if (isSlottedEntry(input)) return resolveProps(input[0], env, input[1], state);
+  if (isNativeBundle(input)) return evaluateChunks([input], [input], env, state);
   const cw = input.__cw;
   if (cw) {
-    if (isFrozenEntry(cw)) return resolveProps(cw, env, undefined, state);
+    if (isFrozenEntry(cw)) return resolveProps(cw, env, input.__slots, state);
+    if (isNativeBundle(cw)) return evaluateChunks([cw], [cw], env, state);
     if (Array.isArray(cw)) {
-      // Replay descriptors in base -> app order with exact `state`!
-      const baseItems: (FrozenTableEntry | SlottedEntry)[] = [];
-      const appItems: (FrozenTableEntry | SlottedEntry)[] = [];
-      for (const item of cw) {
-        const o = isFrozenEntry(item) ? item.o : item[0].o;
-        (o === 0 ? baseItems : appItems).push(item);
-      }
-      const combined: Record<string, NativeStyleValue> = {};
-      const extra: Record<string, unknown> = {};
-      for (const list of [baseItems, appItems]) {
-        for (const item of list) {
-          const p = isFrozenEntry(item)
-            ? resolveProps(item, env, undefined, state)
-            : resolveProps(item[0], env, item[1], state);
-          if (p.style && !Array.isArray(p.style)) Object.assign(combined, p.style);
-          if (p.numberOfLines !== undefined) extra.numberOfLines = p.numberOfLines;
-          if (p.ellipsizeMode !== undefined) extra.ellipsizeMode = p.ellipsizeMode;
-        }
-      }
-      return { ...extra, style: Object.keys(combined).length ? combined : undefined, __cw: cw };
+      return evaluateChunks(cw, cw, env, state);
     }
   }
   return input;
@@ -795,12 +1013,18 @@ export function depsOf(input: MergeableNativeInput): number {
   if (!input) return 0;
   if (isFrozenEntry(input)) return input.deps;
   if (isSlottedEntry(input)) return input[0].deps;
+  if (isNativeBundle(input)) {
+    let m = 0;
+    for (const item of input.items) m |= isFrozenEntry(item) ? item.deps : item[0].deps;
+    return m;
+  }
   const cw = input.__cw;
   if (!cw) return 0;
   if (isFrozenEntry(cw)) return cw.deps;
+  if (isNativeBundle(cw)) return depsOf(cw);
   if (Array.isArray(cw)) {
     let m = 0;
-    for (const item of cw) m |= isFrozenEntry(item) ? item.deps : item[0].deps;
+    for (const item of cw) m |= depsOf(item);
     return m;
   }
   return 0;

@@ -69,6 +69,8 @@ export {
   type FrozenTableEntry,
   type InteractionState,
   type MergeableNativeInput,
+  type NativeBundle,
+  type NativeDescriptor,
   type NativeStyleProps,
   type NativeStyleValue,
   type RNStyle,

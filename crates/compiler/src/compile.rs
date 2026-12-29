@@ -3521,7 +3521,18 @@ impl<'a, 'b> FileCompiler<'a, 'b> {
             } else {
                 *single_info = None;
             }
-            runs.extend(parts);
+            match parts.len() {
+                0 => {}
+                1 => {
+                    if let Some(first) = parts.into_iter().next() {
+                        runs.push(first);
+                    }
+                }
+                _ => {
+                    this.native_helpers.insert("mergeEntries");
+                    runs.push(format!("__cwMergeEntries({})", parts.join(", ")));
+                }
+            }
             current.clear();
         };
 

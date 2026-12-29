@@ -293,12 +293,14 @@ export class InterruptibleMotionValue {
   private activeAnim: CompositeAnimationLike | null = null;
   private moving = false;
   readonly property: string;
+  private readonly animatedImpl?: AnimatedModuleLike;
   private readonly now: () => number;
 
   constructor(
     initial: number,
     options: { readonly property?: string; readonly animated?: AnimatedModuleLike; readonly now?: () => number } = {},
   ) {
+    this.animatedImpl = options.animated;
     const impl = options.animated ?? activeAnimated;
     this.animated = new impl.Value(initial);
     this.current = initial;
@@ -356,7 +358,7 @@ export class InterruptibleMotionValue {
     const env = getNativeEnv();
     const reduced = options.reducedMotion ?? env.reducedMotion;
     const useNativeDriver = canUseNativeDriver(this.property);
-    const impl = options.animated ?? activeAnimated;
+    const impl = options.animated ?? this.animatedImpl ?? activeAnimated;
 
     if (reduced) {
       this.set(nextTarget);
