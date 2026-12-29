@@ -2,7 +2,7 @@ import ts from "typescript";
 import type { Config, ScaleName } from "../style/config";
 import { StyleError } from "../style/error";
 import { HINTS, property } from "../style/properties";
-import { compile } from "../vite/compile";
+import { getWasmCompiler } from "../compiler/wasm";
 
 /** Why an element was left as it is. */
 export interface Left {
@@ -187,7 +187,12 @@ export function convert(code: string, file: string, options: ConvertOptions): Co
         let inner = code.slice(object.getStart(source), object.end);
         for (const t of [...texts].reverse()) inner = inner.slice(0, t.start - object.getStart(source)) + t.text + inner.slice(t.end - object.getStart(source));
         // The compiler has the last word.
-        const check = compile(`import { style } from ${JSON.stringify(options.from)};\nexport const x = () => style(${inner});`, "check.tsx", { config, isSource: (s) => s === options.from });
+        const check = getWasmCompiler().compile({
+          code: `import { style } from ${JSON.stringify(options.from)};\nexport const x = () => style(${inner});`,
+          file: "check.tsx",
+          config,
+          sources: [options.from],
+        });
         const [problem] = check.problems;
         if (problem) throw new Leave(problem.message);
         const className = named("className");

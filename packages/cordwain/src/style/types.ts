@@ -38,8 +38,11 @@ type Scaled<S extends ScaleName, Other extends string = never> = Token<S> | Othe
 export type ConditionName =
   | "rtl" | "light" | "dark"
   | Token<"screens"> | `@${Token<"screens">}` | `>=${number}` | `<${number}` | `@>=${number}` | `@<${number}`
-  | "touch" | "groupHover" | "hover" | "within" | "focus" | "open" | "selected" | "checked" | "press" | "invalid" | "disabled"
-  | "enter" | "reduced" | "print";
+  | "portrait" | "landscape" | "contrast" | "forcedColors" | `supports(${string})`
+  | "touch" | "groupHover" | `groupHover/${string}` | `groupFocus/${string}` | "peerHover" | `peerHover/${string}` | "peerFocus" | "peerChecked" | `peerChecked/${string}`
+  | "hover" | "within" | "focus" | "open" | "selected" | "checked" | "press" | "invalid" | "disabled"
+  | "enter" | "reduced" | "print"
+  | "web" | "native" | "ios" | "android";
 
 /** One value, or one for each condition. Without `default`, the conditions are added to what the property already had. */
 export type Conditional<V> = V | Nothing | ({ readonly [K in ConditionName]?: Conditional<V> } & { readonly default?: V | Nothing });
@@ -69,6 +72,7 @@ interface Values
   outlineOffset: Length;
   translate: Length | `${string} ${string}`;
   fontWeight: number | "bold" | "normal" | Global | `var(${string}`;
+  fw: number | "bold" | "normal" | Global | `var(${string}`;
   text: Token<"text">;
   font: Scaled<"font">;
   shadow: Scaled<"shadow", "none">;
@@ -92,7 +96,7 @@ interface Values
   duration: Scaled<"dur">;
   delay: Scaled<"dur">;
   ease: Scaled<"ease">;
-  animation: Token<"keyframes"> | `${Token<"keyframes">} ${string}` | "none";
+  animation: Token<"keyframes"> | `${Token<"keyframes">} ${string}` | "none" | (string & { readonly raw?: never });
   content: string | number;
   userSelect: NonNullable<CSSProperties["userSelect"]>;
 }

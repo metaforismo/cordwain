@@ -1,6 +1,7 @@
 import type { Config } from "./config";
 import { condition, orderOf, type Condition } from "./conditions";
 import { StyleError, suggest } from "./error";
+import { hasRuntimeKeyframe, runtimeKeyframeBody } from "./keyframes";
 import { HINTS, property, propertyNames, type Longhand } from "./properties";
 import { border, number, toCss } from "./value";
 
@@ -90,10 +91,11 @@ function parts(name: string, pseudo: string): Target[] {
           css: (v, c) => {
             const text = toCss(name, long, v, c);
             const word = /^[a-z][\w-]*/i.exec(text)?.[0] ?? "";
-            if (text !== "none" && !Object.hasOwn(c.keyframes, word)) {
+            if (text === "none" || hasRuntimeKeyframe(word)) return text;
+            if (!Object.hasOwn(c.keyframes, word)) {
               throw new StyleError(`animation: "${text}" has to start with the name of a keyframes entry.${suggest(word, Object.keys(c.keyframes))}`);
             }
-            return text === "none" ? text : `${c.prefix}-${text}`;
+            return `${c.prefix}-${text}`;
           },
           dynamic: { refuse: 'Choose between known values: busy ? "spin 1s linear infinite" : "none".' },
         };
@@ -153,6 +155,11 @@ export function conditionKey(conditions: readonly Condition[]): ConditionKey {
 export const extras = (atom: Atom, config: Config): string[] => {
   const out: string[] = [];
   for (const [, name] of atom.rule.matchAll(/var\((--x-[\w-]+)\)/g)) out.push(`@property ${name}{syntax:"*";inherits:false}`);
+  const customAnim = /animation:([\w-]+)/.exec(atom.rule)?.[1];
+  if (customAnim) {
+    const body = runtimeKeyframeBody(customAnim);
+    if (body) out.push(`@keyframes ${customAnim}{${body}}`);
+  }
   const animated = new RegExp(`animation:${config.prefix}-([\\w-]+)`).exec(atom.rule)?.[1];
   if (animated) {
     const name = Object.keys(config.keyframes).filter((k) => animated.startsWith(k)).sort((a, b) => b.length - a.length)[0];

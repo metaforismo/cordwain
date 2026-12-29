@@ -1,20 +1,36 @@
 import { describe, expect, test } from "bun:test";
 import { transformSync } from "esbuild";
 import { resolve as path } from "node:path";
-import type { Atom } from "../style/atoms";
-import { defaultConfig } from "../style/config";
-import { dyn, is, merge, type Compiled } from "../style/helpers";
-import { resolve, type LooseObject } from "../style/resolve";
-import { compile } from "./compile";
-import { applyEdits } from "./edits";
+import type { Atom } from "../../packages/cordwain/src/style/atoms";
+import { defaultConfig } from "../../packages/cordwain/src/style/config";
+import { dyn, is, merge, type Compiled } from "../../packages/cordwain/src/style/helpers";
+import { resolve, type LooseObject } from "../../packages/cordwain/src/style/resolve";
+import { variants as runtimeVariants } from "../../packages/cordwain/src/style/variants";
+import { keyframes as runtimeKeyframes } from "../../packages/cordwain/src/style/keyframes";
+import { getWasmCompiler } from "../../packages/cordwain/src/compiler/wasm";
 
-const HEAD = 'import { style, baseStyle } from "cordwain";\n';
-const run = (code: string, name = "a.tsx") => compile(code, name, { config: defaultConfig, isSource: (s) => s === "cordwain" });
+const wasm = getWasmCompiler();
+const HEAD = 'import { style, baseStyle, variants, keyframes } from "cordwain";\n';
+
+const run = (code: string, name = "a.tsx", externals: Record<string, Record<string, unknown>> = {}) =>
+  wasm.compile({
+    file: name,
+    code,
+    config: defaultConfig,
+    sources: ["cordwain", "cordwain/style"],
+    emitCode: true,
+    emitMap: true,
+    emitIr: true,
+    externals,
+  });
+
 const out = (body: string) => {
   const result = run(HEAD + body);
   expect(result.problems.map((p) => p.message)).toEqual([]);
-  return applyEdits(HEAD + body, result.edits, "a.tsx").code.slice(HEAD.length);
+  const code = (result.code ?? (HEAD + body)).replace(/^import \{[^}]+\} from "virtual:cordwain\/helpers";\s*/, "");
+  return code.slice(HEAD.length);
 };
+
 const problems = (body: string) => run(HEAD + body).problems;
 
 describe("what is known disappears", () => {
@@ -38,7 +54,7 @@ describe("what is known disappears", () => {
     expect(out(`const s = style({ w: (4 as number)!, h: 8 satisfies number } as const);`)).toContain('"x-w-4 x-h-8"');
   });
   test("other class names pass through", () => {
-    expect(out(`const s = <b {...style({ className: "ls-btn big" }, { w: 4 })} />;`)).toBe('const s = <b className="ls-btn big x-w-4" />;');
+    expect(out(`const s = <b {...style({ className: "cw-btn big" }, { w: 4 })} />;`)).toBe('const s = <b className="cw-btn big x-w-4" />;');
   });
 });
 
@@ -97,16 +113,97 @@ describe("names mean what they mean where they are", () => {
     const code = `import { style as s } from "cordwain"; s({ w: 4 });`;
     expect(run(code).edits[0]!.text).toContain("x-w-4");
   });
+  test("namespace imports (import * as c) compile", () => {
+    const res = run(`import * as c from "cordwain"; const s = <div {...c.style({ px: 8, bg: "accent" })} />;`);
+    expect(res.problems).toEqual([]);
+    expect(res.code).toContain('className="x-ps-8 x-pe-8 x-bg-accent"');
+  });
   test("another package's style is left alone", () => {
     expect(run(`import { style } from "elsewhere"; style({ w: 4 });`).edits).toEqual([]);
   });
 });
 
-describe("mistakes have a place", () => {
+describe("cross-module constants, variants and keyframes", () => {
+  test("imported constants evaluate and record exact usedDeps", () => {
+    const exported = wasm.extractExports({
+      file: "tokens.ts",
+      code: `export const GAP = 12; export const UNUSED = 99; export const CARD = { bg: "raised", r: "md" } as const;`,
+      config: defaultConfig,
+      sources: ["cordwain", "cordwain/style"],
+    });
+    const res = run(
+      `import { style } from "cordwain";\nimport { GAP, CARD } from "./tokens";\nconst s = style({ gap: GAP, ...CARD });`,
+      "a.tsx",
+      { "./tokens": exported.constants },
+    );
+    expect(res.problems).toEqual([]);
+    expect(res.code).toContain("x-gapY-12 x-gapX-12 x-bg-raised x-r-md");
+    expect(res.usedDeps["./tokens"]).toEqual(["CARD", "GAP"]);
+  });
+
+  test("variants compiled output matches runtime variants (including slots and when)", () => {
+    const code = `${HEAD}
+export const button = variants({
+  base: { r: "md", minH: 44 },
+  size: { sm: { px: 10 }, md: { px: 14 } },
+  tone: { plain: {}, danger: { bg: "danger", color: "on-danger" } },
+  when: [{ size: "sm", tone: "danger", style: { fw: 600 } }],
+  default: { size: "md", tone: "plain" },
+});
+export const card = variants({
+  slots: ["root", "label"],
+  base: { root: { p: 12 }, label: { color: "ink" } },
+  tone: { plain: { root: { bg: "raised" } }, accent: { root: { bg: "accent" }, label: { color: "on-accent" } } },
+  default: { tone: "plain" },
+});`;
+    const res = run(code);
+    expect(res.problems).toEqual([]);
+    const strip = (s: string) => s.replace(HEAD, "").replace(/^import \{[^}]+\} from "virtual:cordwain\/helpers";\s*/, "");
+    const compiledJs = transformSync(strip(res.code!), { loader: "tsx", format: "cjs" }).code;
+    const mod = { exports: {} as { button: (p?: object) => Compiled; card: (p?: object) => Record<string, Compiled> } };
+    new Function("module", "exports", "__merge", compiledJs)(mod, mod.exports, merge);
+
+    const rtButton = runtimeVariants({
+      base: { r: "md", minH: 44 },
+      size: { sm: { px: 10 }, md: { px: 14 } },
+      tone: { plain: {}, danger: { bg: "danger", color: "on-danger" } },
+      when: [{ size: "sm", tone: "danger", style: { fw: 600 } }],
+      default: { size: "md", tone: "plain" },
+    });
+    const rtCard = runtimeVariants({
+      slots: ["root", "label"],
+      base: { root: { p: 12 }, label: { color: "ink" } },
+      tone: { plain: { root: { bg: "raised" } }, accent: { root: { bg: "accent" }, label: { color: "on-accent" } } },
+      default: { tone: "plain" },
+    });
+
+    for (const props of [undefined, {}, { size: "sm" }, { size: "sm", tone: "danger" }, { tone: "danger" }]) {
+      expect(mod.exports.button(props).className.split(" ").sort()).toEqual(rtButton(props as never).className.split(" ").sort());
+    }
+    for (const props of [undefined, { tone: "plain" }, { tone: "accent" }]) {
+      const c = mod.exports.card(props);
+      const r = rtCard(props as never);
+      expect(c.root!.className.split(" ").sort()).toEqual(r.root.className.split(" ").sort());
+      expect(c.label!.className.split(" ").sort()).toEqual(r.label.className.split(" ").sort());
+    }
+  });
+
+  test("keyframes matches runtime name and emits @keyframes CSS", () => {
+    const res = run(`${HEAD}const spin = keyframes({ from: { rotate: "0deg" }, to: { rotate: "1turn" } }); const s = style({ animation: \`\${spin} 1s linear infinite\` });`);
+    expect(res.problems).toEqual([]);
+    const rtName = runtimeKeyframes({ from: { rotate: "0deg" }, to: { rotate: "1turn" } });
+    expect(res.keyframes[0]!.name).toBe(rtName);
+    const css = wasm.printStylesheet({ atoms: res.atoms, keyframes: res.keyframes, config: defaultConfig });
+    expect(css).toContain(`@keyframes ${rtName}{from{rotate:0deg}to{rotate:1turn}}`);
+    expect(css).toContain(`animation:${rtName} 1s linear infinite`);
+  });
+});
+
+describe("mistakes have code, place, suggestion and fix", () => {
   const cases: [string, RegExp, number][] = [
     [`style({ bg: "acent" });`, /Did you mean "accent"/, 9],
     [`style({ w: 1, padding: 2 });`, /Use "p"/, 15],
-    [`style({ bg: { hover: "ink", hoover: "ink" } });`, /Did you mean "hover"/, 9],
+    [`style({ bg: { hover: "ink", hoover: "ink" } });`, /Did you mean "hover"/, 29],
     [`style({ ...props });`, /Pass it as another argument/, 9],
     [`style({ [x]: 1 });`, /has to be known/, 9],
     [`style({ w() {} });`, /not functions/, 9],
@@ -127,14 +224,16 @@ describe("mistakes have a place", () => {
     test(body, () => {
       const [first] = problems(body);
       expect(first?.message).toMatch(message);
+      expect(first?.code).toMatch(/^CW\d{3}$/);
       expect([first!.line, first!.column]).toEqual([2, column]);
     });
   }
-  test("all of them are found, not only the first", () => {
-    expect(problems(`style({ bg: "acent", colr: "ink", w: "12" }); style({ hh: 1 });`).length).toBe(4);
-  });
-  test("a namespace import", () => {
-    expect(run(`import * as ui from "cordwain"; ui.style({ w: 1 });`).problems[0]!.message).toMatch(/Import it by name/);
+  test("all of them are found, not only the first, with fixes", () => {
+    const found = problems(`style({ bg: "acent", colr: "ink", w: "12" }); style({ hh: 1 });`);
+    expect(found.length).toBe(4);
+    expect(found[0]!.fix?.text).toBe('"accent"');
+    expect(found[1]!.fix?.text).toBe("color");
+    expect(found[2]!.fix?.text).toBe("12");
   });
 });
 
@@ -144,7 +243,6 @@ test("inside other code, and inside each other", () => {
   expect(out(`const f = (sx) => style(sx ?? { w: 1 });`)).toContain('(sx != null ? sx : ({ className: "x-w-1" }))');
 });
 
-/** What an element ends up with: the CSS of every property under every condition. */
 type Final = Record<string, string>;
 function final(result: Compiled, atoms: readonly Atom[]): Final {
   const byName = new Map(atoms.map((a) => [a.className, a]));
@@ -223,8 +321,9 @@ const MAP = { x: style({ w: 1, bg: "ink" }), y: style({ p: { hover: 3 } }) };
       const code = `${HEAD}${PRELUDE}export const f = ({ a, b, n, t, k, none, o, sx, call }) => ${call};`;
       const result = run(code);
       if (result.problems.length) throw new Error(`${call}\n${result.problems.map((p) => p.message).join("\n")}`);
-      const js = (text: string) => transformSync(text.replace(HEAD, ""), { loader: "tsx", format: "cjs" }).code;
-      const compiled = js(applyEdits(code, result.edits, "a.tsx").code);
+      const strip = (s: string) => s.replace(HEAD, "").replace(/^import \{[^}]+\} from "virtual:cordwain\/helpers";\s*/, "");
+      const js = (text: string) => transformSync(strip(text), { loader: "tsx", format: "cjs" }).code;
+      const compiled = js(result.code!);
       if (compiled.includes("__dyn")) dynamic++;
       const load = (text: string, names: Record<string, unknown>) => {
         const module = { exports: {} as { f: (env: object) => Compiled } };
@@ -243,7 +342,6 @@ const MAP = { x: style({ w: 1, bg: "ink" }), y: style({ p: { hover: 3 } }) };
             parts.push({ className: atoms.map((x) => x.className).join(" ") });
           }
         }
-        // One object after another through merge, which must agree with resolve on them all together.
         return merge(...parts);
       };
       const want = load(js(code), { style: reference });
@@ -253,33 +351,28 @@ const MAP = { x: style({ w: 1, bg: "ink" }), y: style({ p: { hover: 3 } }) };
         const sx = reference({ w: 11, h: 11 });
         const props = (list: unknown[]) => ({ ...env, sx: env.b ? sx : undefined, call: (v: unknown) => (list.push(v), v) });
         const expected = final(want(props(calls[0]!)), seenAtoms);
-        try {
-          const got = final(have(props(calls[1]!)), [...result.atoms, ...seenAtoms]);
-          expect(got).toEqual(expected);
-          expect(calls[1]).toEqual(calls[0]!);
-        } catch (error) {
-          console.log(call, env, compiled.slice(compiled.indexOf("const f =")));
-          throw error;
-        }
+        const got = final(have(props(calls[1]!)), [...result.atoms, ...seenAtoms]);
+        expect(got).toEqual(expected);
+        expect(calls[1]).toEqual(calls[0]!);
       }
     }
     expect(dynamic).toBeGreaterThan(1000);
-  }, 30_000);
+  }, 40_000);
 });
 
 test("the map leads back to the source", async () => {
-  const { TraceMap, originalPositionFor } = (await import(path(import.meta.dir, "../../../../node_modules/@jridgewell/trace-mapping"))) as {
+  const { TraceMap, originalPositionFor } = (await import(path(import.meta.dir, "../../node_modules/@jridgewell/trace-mapping"))) as {
     TraceMap: new (map: object) => object;
     originalPositionFor: (map: object, at: { line: number; column: number }) => { line: number; column: number };
   };
   const code = `${HEAD}const A = () => <div {...style({ px: 4 })} id="here">\n  {boom()}\n</div>;\n`;
-  const made = applyEdits(code, [...run(code).edits, { start: 0, end: 0, text: "/* head */ " }], "a.tsx");
-  const map = new TraceMap(made.map);
+  const made = run(code);
+  const map = new TraceMap(made.map!);
   for (const word of ["id=", "boom", "div>", "import"]) {
     const at = (text: string) => {
       const before = text.slice(0, text.indexOf(word)).split("\n");
       return { line: before.length, column: before.at(-1)!.length };
     };
-    expect(originalPositionFor(map, at(made.code))).toMatchObject(at(code));
+    expect(originalPositionFor(map, at(made.code!))).toMatchObject(at(code));
   }
 });

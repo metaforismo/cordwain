@@ -16,6 +16,8 @@ export function configure(next: Config): void {
   known.clear();
 }
 
+export const activeConfig = (): Config => config;
+
 function theme(): void {
   if (themed || typeof document === "undefined") return;
   themed = true;

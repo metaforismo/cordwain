@@ -1,0 +1,33 @@
+[package]
+name = "cordwain-compiler"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Rust and WebAssembly style compiler for Cordwain."
+
+[lib]
+name = "cordwain_compiler"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "cordwain"
+path = "src/main.rs"
+required-features = ["cli"]
+
+[features]
+default = ["cli"]
+cli = []
+wasm = []
+
+[dependencies]
+oxc_allocator = "0.152.0"
+oxc_ast = "0.152.0"
+oxc_parser = { version = "0.152.0", default-features = false }
+oxc_span = "0.152.0"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

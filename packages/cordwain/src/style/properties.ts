@@ -99,6 +99,7 @@ longhand("font", "font-family", "raw", "font");
 longhand("fontSize", "font-size", "length");
 longhand("lineHeight", "line-height", "length");
 longhand("fontWeight", "font-weight", "number");
+shorthand("fw", 9, ["fontWeight"]);
 shorthand("text", 0, ["fontSize", "lineHeight", "fontWeight"], "text");
 longhand("letterSpacing", "letter-spacing", "length");
 
