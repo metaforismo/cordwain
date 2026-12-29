@@ -1,0 +1,26 @@
+{
+  "name": "cordwain-workspace",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=cordwain",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "bun test packages/cordwain/src test/unit",
+    "test:browser": "node test/browser/run.mjs",
+    "test:package": "npm run build && node test/package.mjs",
+    "site": "vite -c site/vite.config.ts",
+    "bench": "node bench/run.mjs"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "^5.7.0",
+    "vite": "^6.2.0"
+  }
+}

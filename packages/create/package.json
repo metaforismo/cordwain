@@ -1,0 +1,8 @@
+{
+  "name": "create-cordwain",
+  "version": "0.1.0",
+  "description": "Templates for cordwain init.",
+  "license": "MIT",
+  "type": "module",
+  "private": true
+}

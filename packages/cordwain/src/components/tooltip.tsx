@@ -1,0 +1,31 @@
+import type { ReactNode } from "react";
+import { baseStyle } from "../style";
+import type { Placement } from "../logic/position";
+import { useTooltip } from "../logic/tooltip";
+import { ariaKeys, Kbd } from "./kbd";
+import { panel } from "./look";
+
+export interface TooltipProps {
+  readonly text: ReactNode;
+  readonly shortcut?: string | undefined;
+  readonly placement?: Placement;
+  /** The text is the control's own name, so it is not read a second time. */
+  readonly isLabel?: boolean;
+  /** Draws the control with what it is given. */
+  readonly children: (props: object) => ReactNode;
+}
+
+export function Tooltip({ text, shortcut, placement, isLabel = false, children }: TooltipProps) {
+  const tip = useTooltip({ ...(placement && { placement }) });
+  return (
+    <>
+      {children({ ...tip.anchorProps, "aria-describedby": tip.open && !isLabel ? tip.id : undefined, "aria-keyshortcuts": shortcut && ariaKeys(shortcut) })}
+      {tip.mounted && (
+        <div {...tip.panelProps} aria-hidden={isLabel || undefined} {...baseStyle(panel, { display: { default: "none", open: "flex" }, alignItems: "center", gap: 8, px: 8, py: 4, r: "sm", text: "caption", maxW: 280, pointerEvents: "none" })}>
+          {text}
+          {shortcut && <Kbd keys={shortcut} plain />}
+        </div>
+      )}
+    </>
+  );
+}

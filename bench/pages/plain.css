@@ -1,0 +1,7 @@
+/* The same button by hand: one class, one element. The least there can be. */
+.b { display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; height: 28px; min-width: 24px; margin: 0; padding: 0 12px; border: var(--ui-width-hairline) solid var(--ui-line-control); border-radius: var(--ui-radius-sm); background: var(--ui-control); color: var(--ui-ink); font: 550 13px/20px system-ui; white-space: nowrap; user-select: none; cursor: pointer; transition: background-color 80ms, border-color 80ms; }
+.b:hover:not(:disabled) { background: var(--ui-control-hover); }
+.b:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
+.b:disabled { opacity: .5; cursor: not-allowed; }
+.r { box-sizing: border-box; display: flex; align-items: center; height: 28px; padding: 0 8px; border-radius: var(--ui-radius-sm); color: var(--ui-ink); font: 13px/20px system-ui; }
+.r:hover { background: var(--ui-control); }

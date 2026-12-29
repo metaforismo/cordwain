@@ -1,0 +1,48 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "paths": {
+      "cordwain": ["./packages/cordwain/src/index.ts"],
+      "cordwain/style": ["./packages/cordwain/src/style/index.ts"],
+      "cordwain/logic": ["./packages/cordwain/src/logic/index.ts"],
+      "cordwain/motion": ["./packages/cordwain/src/motion/index.ts"],
+      "cordwain/theme": ["./packages/cordwain/src/theme/index.ts"],
+      "cordwain/native": ["./packages/cordwain/src/native/index.ts"],
+      "cordwain/vite": ["./packages/cordwain/src/vite/index.ts"],
+      "cordwain/webpack": ["./packages/cordwain/src/webpack/index.ts"],
+      "cordwain/next": ["./packages/cordwain/src/next/index.ts"],
+      "cordwain/metro": ["./packages/cordwain/src/metro/index.ts"],
+      "cordwain/esbuild": ["./packages/cordwain/src/esbuild/index.ts"],
+      "cordwain/bun": ["./packages/cordwain/src/bun/index.ts"],
+      "cordwain/rollup": ["./packages/cordwain/src/rollup/index.ts"],
+      "cordwain/mcp": ["./packages/cordwain/src/mcp/index.ts"]
+    }
+  },
+  "include": [
+    "packages/cordwain/vite.config.ts",
+    "packages/cordwain/src",
+    "site",
+    "bench/pages",
+    "test/unit/types.tsx",
+    "test/browser/page"
+  ],
+  "exclude": [
+    "packages/cordwain/src/**/*.test.ts",
+    "packages/cordwain/src/**/*.test.tsx",
+    "site/dist"
+  ]
+}

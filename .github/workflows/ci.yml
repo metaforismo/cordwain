@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  compiler:
+    name: Rust compiler and wasm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Test Rust compiler
+        run: cargo test --manifest-path crates/compiler/Cargo.toml
+      - name: Build wasm and check size budget
+        run: |
+          cargo build --manifest-path crates/compiler/Cargo.toml --target wasm32-unknown-unknown --release --no-default-features --features wasm
+          WASM=crates/compiler/target/wasm32-unknown-unknown/release/cordwain_compiler.wasm
+          RAW=$(wc -c < "$WASM")
+          GZIP=$(gzip -c "$WASM" | wc -c)
+          echo "wasm raw=${RAW}B gzip=${GZIP}B"
+          test "$RAW" -lt 1572864
+          test "$GZIP" -lt 512000
+
+  package:
+    name: Tests, types and sizes
+    needs: compiler
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - run: npm ci
+      - run: npm run build:wasm --workspace=cordwain
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:package
+      - run: node bench/sizes.mjs

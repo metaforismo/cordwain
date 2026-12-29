@@ -1,0 +1,88 @@
+{
+  "name": "cordwain",
+  "version": "0.1.0",
+  "description": "Typed styles that compile to atomic CSS, themes that switch without a render, and React controls.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./style": {
+      "types": "./dist/types/style/index.d.ts",
+      "import": "./dist/style.js"
+    },
+    "./logic": {
+      "types": "./dist/types/logic/index.d.ts",
+      "import": "./dist/logic.js"
+    },
+    "./motion": {
+      "types": "./dist/types/motion/index.d.ts",
+      "import": "./dist/motion.js"
+    },
+    "./theme": {
+      "types": "./dist/types/theme/index.d.ts",
+      "import": "./dist/theme.js"
+    },
+    "./native": {
+      "types": "./dist/types/native/index.d.ts",
+      "import": "./dist/native.js"
+    },
+    "./vite": {
+      "types": "./dist/types/vite/index.d.ts",
+      "import": "./dist/vite.js"
+    },
+    "./webpack": {
+      "types": "./dist/types/webpack/index.d.ts",
+      "import": "./dist/webpack.js"
+    },
+    "./next": {
+      "types": "./dist/types/next/index.d.ts",
+      "import": "./dist/next.js"
+    },
+    "./metro": {
+      "types": "./dist/types/metro/index.d.ts",
+      "import": "./dist/metro.js"
+    },
+    "./esbuild": {
+      "types": "./dist/types/esbuild/index.d.ts",
+      "import": "./dist/esbuild.js"
+    },
+    "./bun": {
+      "types": "./dist/types/bun/index.d.ts",
+      "import": "./dist/bun.js"
+    },
+    "./rollup": {
+      "types": "./dist/types/rollup/index.d.ts",
+      "import": "./dist/rollup.js"
+    },
+    "./mcp": {
+      "types": "./dist/types/mcp/index.d.ts",
+      "import": "./dist/mcp.js"
+    },
+    "./styles.css": "./dist/styles.css",
+    "./tokens.css": "./dist/tokens.css"
+  },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "bun test src ../../test/unit"
+  },
+  "peerDependencies": {
+    "react": ">=19.0.0"
+  },
+  "bin": {
+    "cordwain": "./dist/cli.js",
+    "cordwain-codemod": "./dist/codemod.js"
+  }
+}
