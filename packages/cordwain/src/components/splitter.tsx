@@ -23,10 +23,10 @@ export function Splitter({ label, children, className, style, ...options }: Spli
         aria-label={label}
         {...baseStyle(
           {
-            position: "relative", shrink: 0, z: 1, bg: { default: "line-strong", hover: "accent", focus: "accent", press: "accent" }, outline: "none", touchAction: "none", userSelect: "none", transition: "background-color", duration: "fast",
+            position: "relative", shrink: 0, z: 1, bg: { default: "line-strong", hover: "thread", focus: "thread", press: "thread" }, outline: "none", touchAction: "none", userSelect: "none", transition: "background-color", duration: "fast",
             // The line is thin, the place to take hold of it is not.
-            "::before": { content: "", position: "absolute" },
-            "::after": { content: "", position: "absolute", bg: { default: "transparent", hover: "accent", focus: "accent", press: "accent" }, transition: "background-color", duration: "fast" },
+            "::before": { content: '""', position: "absolute" },
+            "::after": { content: '""', position: "absolute", bg: { default: "transparent", hover: "thread", focus: "thread", press: "thread" }, transition: "background-color", duration: "fast" },
           },
           row
             ? { w: "$width-hairline", cursor: "col-resize", "::before": { insetY: 0, insetX: { default: -4, touch: -14 } }, "::after": { insetY: 0, insetX: -1 } }

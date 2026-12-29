@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { colour } from "./tokens.mjs";
 const test = (name, run) => ({ name, run });
 const is = assert.deepEqual;
 
@@ -38,7 +39,7 @@ export const parity = [
     const get = (id, name) => p.run((id, name) => getComputedStyle(document.getElementById(id)).getPropertyValue(name), id, name);
     is([await get("b", "padding-left"), await get("c", "padding-left"), await get("c", "padding-right")], ["20px", "20px", "10px"]);
     is([await get("d", "padding-left"), await get("e", "padding-left")], ["2px", "8px"]);
-    is([await get("g", "padding-left"), await get("g", "background-color")], ["40px", "rgb(139, 91, 12)"]);
+    is([await get("g", "padding-left"), await get("g", "background-color")], ["40px", colour("warning", "light")]);
     is([await get("c", "margin-top"), await get("e", "background-color")], ["3px", "rgb(255, 255, 255)"]);
   }),
 ];
@@ -47,7 +48,7 @@ export const themes = [
   test("theme: a change renders nothing, and themes nest three deep", async (open) => {
     const p = await open("theme");
     const colours = () => p.run(() => ["out", "in1", "in2", "in3"].map((id) => getComputedStyle(document.getElementById(id)).backgroundColor));
-    const [green, red] = ["rgb(46, 112, 40)", "rgb(244, 111, 104)"];
+    const [green, red] = [colour("success", "light"), colour("danger", "dark")];
     const before = await p.run(() => window.renders);
     is(await colours(), [green, red, green, red]);
     await p.click("Dark");
@@ -67,7 +68,7 @@ export const themes = [
         requestAnimationFrame(look);` });
       await p.goto(await p.run(() => location.href));
       const seen = await p.until(() => window.seen.length >= 10 && window.seen);
-      is([...new Set(seen)], ["rgb(14, 20, 20)"]);
+      is([...new Set(seen)], [colour("base", "dark")]);
     }
   }),
 ];

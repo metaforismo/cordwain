@@ -62,7 +62,7 @@ export interface ListProps<T> extends Classes {
 export function List<T>({ label, items, itemKey, itemLabel, isDisabled, selected, onSelect, follow = true, render, rowHeight, empty, className, style }: ListProps<T>) {
   const scroller = useRef<HTMLDivElement>(null);
   const coarse = useCoarse();
-  const height = rowHeight ?? (coarse ? 44 : 28);
+  const height = rowHeight ?? (coarse ? 44 : 32);
   const rows = useVirtual({ count: items.length, size: height, scroller, padding: PADDING, overscan: items.length <= DRAW_ALL ? Infinity : 240 });
   const list = useListbox({
     count: items.length,
@@ -117,7 +117,7 @@ export interface TreeProps<T extends TreeNode> extends Classes {
 export function Tree<T extends TreeNode>({ label, nodes, expanded, onExpandedChange, selected, onSelect, render, onHover, rowHeight, className, style }: TreeProps<T>) {
   const scroller = useRef<HTMLDivElement>(null);
   const coarse = useCoarse();
-  const height = rowHeight ?? (coarse ? 40 : 24);
+  const height = rowHeight ?? (coarse ? 44 : 28);
   // The rows need the reveal of a view that needs the number of rows.
   const reveal = useRef<(index: number) => void>(() => undefined);
   const tree = useTree({
@@ -147,7 +147,7 @@ export function Tree<T extends TreeNode>({ label, nodes, expanded, onExpandedCha
               {...tree.rowProps(i)}
               onClick={() => tree.choose(i)}
               {...baseStyle(row, placed, {
-                gap: 4, minH: 0, h: height, ps: 4 + (level - 1) * 12, translate: `0 ${view.top(i)}px`, fontSize: { default: 12, touch: 14 },
+                gap: 4, minH: 0, h: height, ps: 4 + (level - 1) * 16, translate: `0 ${view.top(i)}px`, text: "body",
                 bg: { default: "transparent", hover: "control", selected: "selected" }, color: { default: "ink-secondary", hover: "ink", selected: "ink" }, outline: i === tree.active ? "2px var(--ring)" : "none", outlineOffset: -2,
               })}
             >

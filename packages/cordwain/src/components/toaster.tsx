@@ -5,7 +5,8 @@ import { useDrag } from "../logic/drag";
 import { onModals, topModal } from "../logic/modals";
 import { Spring } from "../logic/spring";
 import { closeToast, durationOf, removeToast, useToasts, type Toast } from "../logic/toast";
-import { Button, IconButton } from "./button";
+import { Button } from "./button";
+import { IconButton } from "./icon-button";
 import { CheckIcon, CrossIcon, InfoIcon, WarnIcon } from "./icons";
 import { hidden } from "./look";
 
@@ -132,8 +133,8 @@ function ToastItem({ toast: t, paused }: { readonly toast: Toast; readonly pause
       data-open={open || undefined}
       onPointerDown={drag.onPointerDown}
       {...baseStyle({
-        display: "flex", alignItems: "flex-start", gap: 10, ps: 12, pe: 6, py: 8, pointerEvents: open ? "auto" : "none", touchAction: "pan-y", userSelect: "none",
-        bg: "overlay", color: "ink", text: "body", border: kind === "error" ? "danger" : "line-strong", r: "md", shadow: "float",
+        display: "flex", alignItems: "flex-start", gap: 10, ps: 14, pe: 8, py: 8, pointerEvents: open ? "auto" : "none", touchAction: "pan-y", userSelect: "none",
+        bg: "overlay", color: "ink", text: "body", border: kind === "error" ? "danger" : "line-strong", r: "lg", shadow: "float",
         opacity: { default: 0, open: { default: "var(--fade, 1)", enter: 0 } }, translate: { default: "0 4px", open: { default: "0 0", enter: "0 12px" } },
         transition: "opacity, translate", duration: { default: "fast", open: "base" }, ease: "out",
       })}

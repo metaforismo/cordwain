@@ -8,6 +8,7 @@ import { useVirtual } from "../logic/virtual";
 import { SearchIcon } from "./icons";
 import { Kbd } from "./kbd";
 import { hidden, row } from "./look";
+import { Marked } from "./marked";
 
 export interface Command {
   readonly id: string;
@@ -41,7 +42,7 @@ export function CommandPalette(props: CommandPaletteProps) {
       {...dialog.dialogProps}
       {...baseStyle({
         display: { default: "none", open: "flex" }, flexDirection: "column", position: "fixed", top: "min(14dvh, 120px)", bottom: "auto", insetX: 0, mx: "auto", mt: 0, mb: 0, p: 0, w: 560, maxW: "calc(100vw - 24px)", maxH: "min(480px, 76dvh)",
-        bg: "overlay", color: "ink", text: "body", textAlign: "start", border: "line-strong", r: 12, shadow: "dialog", overflow: "hidden", outline: "none", z: "dialog",
+        bg: "overlay", color: "ink", text: "body", textAlign: "start", border: "line-strong", r: "xl", shadow: "dialog", font: "ui", overflow: "hidden", outline: "none", z: "dialog",
         "::backdrop": { bg: "scrim" },
       })}
     >
@@ -146,17 +147,4 @@ function Body({ onClose, commands, placeholder = "Type a command", initialQuery 
       )}
     </>
   );
-}
-
-function Marked({ text, at }: { readonly text: string; readonly at: readonly number[] }) {
-  if (!at.length) return text;
-  const marked = new Set(at);
-  const parts: { text: string; on: boolean }[] = [];
-  [...text].forEach((c, i) => {
-    const on = marked.has(i);
-    const last = parts.at(-1);
-    if (last?.on === on) last.text += c;
-    else parts.push({ text: c, on });
-  });
-  return parts.map((p, i) => (p.on ? <b key={i} {...baseStyle({ color: "accent", fontWeight: 650 })}>{p.text}</b> : <span key={i}>{p.text}</span>));
 }

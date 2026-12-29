@@ -1,9 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import { baseStyle } from "../style";
-import { mergeProps } from "../logic/dom";
 import { SpinnerIcon } from "./icons";
-import { focusRing } from "./look";
-import { Tooltip } from "./tooltip";
+import { focusRing, give } from "./look";
 
 type Native = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children">;
 
@@ -23,28 +21,30 @@ export interface ButtonProps extends Native {
 
 const VARIANTS = {
   primary: baseStyle({
-    bg: { default: "accent", hover: "accent-hover", press: "accent-hover" }, color: "on-accent", border: { default: "accent", hover: "accent-hover" },
+    bg: { default: "accent", hover: "accent-hover" }, color: "on-accent", border: { default: "edge accent", hover: "edge accent-hover" }, shadow: { default: "crease", press: "none", disabled: "none" },
   }),
   secondary: baseStyle({
-    bg: { default: "control", hover: "control-hover", press: "well", selected: "selected" }, color: { default: "ink", selected: "accent" }, border: { default: "line-control", selected: "accent" },
+    bg: { default: "overlay", hover: "control", press: "control-hover", selected: "selected" }, color: { default: "ink", selected: "accent-ink" },
+    border: { default: "edge line-strong", selected: "edge accent-ink" }, shadow: { default: "lip", press: "none", selected: "groove", disabled: "none" },
   }),
   quiet: baseStyle({
-    bg: { default: "transparent", hover: "control", open: "control", press: "control-hover", selected: "selected" }, color: { default: "ink-secondary", hover: "ink", open: "ink", selected: "accent" }, border: "transparent",
+    bg: { default: "transparent", hover: "control", open: "control", press: "control-hover", selected: "selected" }, color: { default: "ink-secondary", hover: "ink", open: "ink", selected: "accent-ink" }, border: "edge transparent",
   }),
   danger: baseStyle({
-    bg: { default: "danger", hover: "danger-hover", press: "danger-hover" }, color: "on-danger", border: { default: "danger", hover: "danger-hover" },
+    bg: { default: "danger-fill", hover: "danger-fill-hover" }, color: "on-accent", border: { default: "edge danger-fill", hover: "edge danger-fill-hover" }, shadow: { default: "lip", press: "none", disabled: "none" },
   }),
 };
 const SIZES = {
-  sm: baseStyle({ h: "sm", px: 8, fontSize: 12, gap: 5 }),
-  md: baseStyle({ h: "md", px: 12, gap: 6 }),
-  lg: baseStyle({ h: "lg", px: 16, fontSize: 14, gap: 8 }),
+  // Small to look at, still large enough for a finger.
+  sm: baseStyle({ minH: "sm", py: 3, px: 10, r: "sm", gap: 6, "::before": { content: '""', position: "absolute", insetX: 0, insetY: { default: 0, touch: -5 } } }),
+  md: baseStyle({ minH: "md", py: 5, px: 14, r: "md", gap: 7 }),
+  lg: baseStyle({ minH: "lg", py: 8, px: 20, r: "calc($radius-md + 2px)", gap: 8, fontSize: "calc($text-label-size + 1.5px)" }),
 };
 const base = baseStyle({
-  position: "relative", display: "inline-flex", alignItems: "center", justifyContent: "center", shrink: 0, minW: "hit", m: 0,
-  r: "sm", text: "body", fontWeight: 550, font: "inherit", letterSpacing: "normal", whiteSpace: "nowrap", userSelect: "none", appearance: "none",
-  cursor: { default: "pointer", disabled: "not-allowed" }, opacity: { disabled: 0.5 },
-  transition: "background-color, border-color, color", duration: "press", ease: "out", touchAction: "manipulation",
+  position: "relative", display: "inline-flex", alignItems: "center", justifyContent: "center", shrink: 0, minW: "hit", maxW: "100%", m: 0,
+  text: "label", font: "inherit", letterSpacing: "normal", textAlign: "center", textDecoration: "none", appearance: "none",
+  cursor: { default: "pointer", disabled: "not-allowed" }, opacity: { disabled: 0.45 },
+  transition: "background-color, border-color, color, box-shadow, translate, scale", duration: { default: "fast", press: "press" }, ease: "out",
 });
 
 export function Button({ variant = "secondary", size = "md", icon, iconEnd, busy = false, pressed, disabled, children, className, style, onClick, ...rest }: ButtonProps) {
@@ -52,7 +52,7 @@ export function Button({ variant = "secondary", size = "md", icon, iconEnd, busy
     <button
       type="button"
       {...rest}
-      {...baseStyle(focusRing, base, SIZES[size], VARIANTS[variant], busy && { color: "transparent", cursor: "progress" }, { className, style })}
+      {...baseStyle(focusRing, base, give, SIZES[size], VARIANTS[variant], busy && { color: "transparent", cursor: "progress" }, { className, style })}
       disabled={disabled}
       aria-pressed={pressed}
       aria-busy={busy || undefined}
@@ -60,35 +60,13 @@ export function Button({ variant = "secondary", size = "md", icon, iconEnd, busy
     >
       {/* The label is only see-through, so the width stays and a screen reader keeps the name. */}
       {busy && (
-        <span {...baseStyle({ position: "absolute", color: variant === "primary" ? "on-accent" : variant === "danger" ? "on-danger" : "ink", animation: { default: "spin 900ms linear infinite", reduced: "pulse 1.6s ease-in-out infinite" } })}>
+        <span {...baseStyle({ position: "absolute", color: variant === "primary" || variant === "danger" ? "on-accent" : "ink", animation: { default: "spin 900ms linear infinite", reduced: "pulse 1.6s ease-in-out infinite" } })}>
           <SpinnerIcon />
         </span>
       )}
       {icon}
-      {children}
+      {typeof children === "string" ? <span {...baseStyle({ minW: 0, overflowWrap: "anywhere" })}>{children}</span> : children}
       {iconEnd}
     </button>
   );
-}
-
-export interface IconButtonProps extends Omit<ButtonProps, "children" | "icon" | "iconEnd"> {
-  /** What it does. The name for screen readers, and the tooltip. */
-  readonly label: string;
-  /** Shown in the tooltip and told to screen readers: "Mod K". */
-  readonly shortcut?: string;
-  readonly children: ReactNode;
-  /** Off where the label is already on screen. */
-  readonly tooltip?: boolean;
-}
-
-const SQUARE = { sm: baseStyle({ w: "sm", px: 0 }), md: baseStyle({ w: "md", px: 0 }), lg: baseStyle({ w: "lg", px: 0 }) };
-
-export function IconButton({ label, shortcut, children, tooltip = true, variant = "quiet", size = "md", className, style, ...rest }: IconButtonProps) {
-  const button = (props: object) => (
-    <Button aria-label={label} variant={variant} size={size} {...mergeProps(props, rest)} {...baseStyle(SQUARE[size], { className, style })}>
-      {children}
-    </Button>
-  );
-  if (!tooltip) return button({});
-  return <Tooltip text={label} shortcut={shortcut} isLabel>{button}</Tooltip>;
 }

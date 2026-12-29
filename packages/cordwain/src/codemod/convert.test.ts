@@ -3,7 +3,7 @@ import { defaultConfig } from "../style/config";
 import { convert } from "./convert";
 import { tokenFinder } from "./tokens";
 
-const css = ":root{--ls-ink:#151E1D;--ls-surface-well:#DFE4E4;--ls-radius-sm:6px;--ls-hairline:1px;--ls-line:rgb(21 30 29 / .14);--ls-accent:#123456;--ls-dur-fast:140ms}[data-theme=dark]{--ls-ink:#ECF1F1;--ls-surface-well:#070B0B;--ls-line:rgb(236 241 241 / .12)}";
+const css = ":root{--ls-ink:#271A1E;--ls-surface-well:#E6E1E3;--ls-radius-sm:7px;--ls-hairline:1px;--ls-line:rgb(39 26 30 / .11);--ls-accent:#123456;--ls-dur-fast:140ms}[data-theme=dark]{--ls-ink:#F2EDED;--ls-surface-well:#0F090B;--ls-line:rgb(242 237 237 / .10)}";
 const options = { config: { ...defaultConfig, width: { hairline: "1px" } }, from: "ui", tokenOf: tokenFinder(css, "ls", defaultConfig) };
 const run = (jsx: string) => convert(`const x = ${jsx};`, "a.tsx", options);
 const becomes = (jsx: string) => run(jsx).code.split("\n").at(-1)!.replace(/^const x = |;$/g, "");

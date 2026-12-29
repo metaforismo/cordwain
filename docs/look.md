@@ -1,0 +1,85 @@
+# The look
+
+Cordwain is named after a trade: the cordwainer makes new shoes from new leather. The kit should feel like fine leather
+worked by hand. Exact edges, quiet surfaces, one warm detail, and things that give a little under the finger. It never
+shows leather. There is no grain, no brown texture and no stitching around boxes for decoration.
+
+Everything below is a token in `packages/cordwain/src/style/config.ts`, so an app changes it without touching a component.
+
+## Colour
+
+| Token | Light | Dark | What it is for |
+| --- | --- | --- | --- |
+| `accent` | #531C26 | #7A2C35 | The one thing to do next, and whatever is switched on |
+| `thread` | #B56A17 | #F1AF57 | Where you are, how far you are, and the focus |
+| `base` | #F2EFF0 | #171113 | The page |
+| `raised`, `overlay` | #FBF9FA, #FFFFFF | #21181B, #2C2226 | A card, then what floats above it |
+| `control` | #EBE6E8 | #352A2E | What can be pressed |
+| `ink` | #271A1E | #F2EDED | Text |
+
+- **The accent is shell cordovan**, the dense oxblood leather that gave the trade its name. It is so dark that it reads
+  almost as ink, which lets a screen have a strong main button without a bright patch.
+- **The surfaces are neutral with a trace of the accent's hue**, about .006 of chroma in OKLCH. Grey next to oxblood looks
+  green; this does not. They are not cream, so white photographs and tables stay white.
+- **The thread is the only warm colour**, and it always answers the same question: where am I? Because it means
+  something it is never used to decorate, and the focus ring has the same colour for the same reason.
+- `accent-ink` is the accent as text. In the dark the accent itself is a fill that white text can be read on, and far too
+  dark to be a link.
+- `danger-fill` is apart from `danger` for the same reason. In the dark, a red that can be read as text is pink, and a
+  pink button does not look like a warning.
+- Text has 4.5 to 1 and lines around controls have 3 to 1 on every surface, the hovered and the chosen ones too.
+
+## Depth
+
+A thing is either cut into the surface or lies on it.
+
+- `lip`: a cut edge, one pixel, under what can be pressed. Pressing takes the edge away and moves the thing down onto it.
+- `groove`: a pixel of shade inside the top of what is filled in, and of tracks.
+- `crease`: a fine line pressed in beside the edge, the way a shoemaker finishes a strap. Only the main button has it, so
+  it can be found without reading.
+- `float` and `dialog` are the only soft shadows, for what really is above the page. Cards have a line and no shadow.
+
+## The seam
+
+This is the one detail to remember. Thread shows where you are, and pricked holes show what is still to come.
+
+A slider is sewn up to its thumb, and the rest of its track is holes. The current tab stands on five stitches or so. The
+same seam says how far a file has got, which steps are done, which days are in a range and where a file may be dropped.
+Nothing else is stitched. When there is no "here" and no "how far", there is no seam.
+
+A stitch is 6 px long and 2 px thick, and the next one starts 9 px after it. The ends lean by 15 degrees, as they do when a hand
+sews with two needles.
+
+## Radius
+
+A corner follows the size of the thing: a quarter of the height for what is pressed or filled in (28 px has 7, 34 has 9,
+42 has 11). A box around such things has their radius plus its own padding, so the two curves run side by side. A round
+end is only for what is round by nature: a knob, a switch, a portrait.
+
+## Type
+
+Titles are in Optima where there is one and in Candara on Windows. Both are humanist faces whose strokes swell
+toward the ends, like something cut with a knife. Text and controls use the system's face, because it is the one that is hinted for
+the screen, knows every script and costs no download. There are no web fonts in the kit.
+
+Text is 14 px on 20, controls 13 px a little heavier, titles 20 and 34. On touch everything goes up to 16, since iOS
+zooms into a smaller field.
+
+## Icons
+
+16 units square, 2 of them free on every side, a line of 1.5, ends cut straight and corners round. An icon with a
+direction turns around when the text runs from right to left.
+
+## Motion
+
+Springs, short and nearly without overshoot. What a hand moves follows the hand, can be caught on its way and thrown. What
+the keyboard opens is there at once. What opens comes from the thing that opened it, and leaves faster than it came. With
+reduced motion everything is in its place at once.
+
+## Two other themes
+
+They are there to prove that a theme is another workshop and not another dye. Neither changes a component.
+
+- `fair` is loud: a market stall. Thick black lines, flat colours, shadows cut from paper, a spring that overshoots, and a
+  seam of round dots.
+- `ledger` is severe: no corners, no shadow, almost no time. Black lines, one face, and an unbroken red line for where you are.

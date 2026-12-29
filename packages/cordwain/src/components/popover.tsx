@@ -40,7 +40,7 @@ export function Popover({ label, trigger, children, placement = {}, open: contro
     <>
       {trigger({ ref: button, "aria-haspopup": "dialog", "aria-expanded": open, "aria-controls": open ? id : undefined, onClick: () => (open ? back() : setOpen(true)) })}
       {box.mounted && (
-        <div {...box.props} id={id} role="dialog" aria-label={label} tabIndex={-1} {...baseStyle(panel, { p: 12, userSelect: "text", minW: 200 }, { className, style })}>
+        <div {...box.props} id={id} role="dialog" aria-label={label} tabIndex={-1} {...baseStyle(panel, { p: 16, r: "lg", userSelect: "text", minW: 200 }, { className, style })}>
           {typeof children === "function" ? children(back) : children}
         </div>
       )}

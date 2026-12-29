@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { createServer, loadConfigFromFile } from "vite";
 import react from "@vitejs/plugin-react";
 import { launch } from "./chrome.mjs";
+import { colour } from "./tokens.mjs";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "cordwain-hmr-")));
@@ -61,7 +62,7 @@ try {
     pt: getComputedStyle(document.getElementById("box")).paddingTop,
     rules: [...document.querySelectorAll("style[data-ui]")].flatMap((s) => [...s.sheet.cssRules].map((r) => r.cssText)),
   }));
-  assert.equal(before.bg, "rgb(2, 110, 101)"); // accent
+  assert.equal(before.bg, colour("accent", "light"));
   assert.equal(before.pt, "8px");
   assert.ok(before.rules.some((r) => r.includes("x-bg-accent")), "initial accent rule present");
 
@@ -79,7 +80,7 @@ export function App() {
   );
 }
 `);
-  await page.until(() => getComputedStyle(document.getElementById("box")).backgroundColor === "rgb(184, 41, 39)");
+  await page.until((red) => getComputedStyle(document.getElementById("box")).backgroundColor === red, colour("danger", "light"));
   const afterStyleEdit = await page.run(() => ({
     count: document.getElementById("inc").textContent,
     rules: [...document.querySelectorAll("style[data-ui]")].flatMap((s) => [...s.sheet.cssRules].map((r) => r.cssText)),

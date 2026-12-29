@@ -48,49 +48,83 @@ export function defineConfig<const T extends Partial<Config>>(config: T): T & Om
 
 export const defaultConfig = {
   prefix: "ui",
+  // Shell cordovan, the leather the trade is named after, on quiet surfaces that carry a trace of its hue.
+  // `docs/look.md` has the reasons for every value here.
   color: {
-    well: ["#DFE4E4", "#070B0B"],
-    base: ["#EDF1F1", "#0E1414"],
-    raised: ["#F9FAFA", "#161D1D"],
-    overlay: ["#FFFFFF", "#1F2727"],
-    control: ["#E6EBEA", "#283131"],
-    "control-hover": ["#DBE1E0", "#323C3C"],
-    selected: ["#C5E6E0", "#183A35"],
-    ink: ["#151E1D", "#ECF1F1"],
-    "ink-secondary": ["#495453", "#AAB5B5"],
-    "ink-tertiary": ["#5A6666", "#939E9E"],
-    line: ["rgb(21 30 29 / .14)", "rgb(236 241 241 / .12)"],
-    "line-strong": ["rgb(21 30 29 / .26)", "rgb(236 241 241 / .22)"],
-    "line-control": ["#717D7D", "#778383"],
-    accent: ["#026E65", "#55C5B4"],
-    "accent-hover": ["#005B54", "#69D7C6"],
-    "on-accent": ["#F9FDFC", "#031A19"],
-    focus: ["#026E65", "#55C5B4"],
-    success: ["#2E7028", "#7ACE72"],
-    warning: ["#8B5B0C", "#F1BA4B"],
-    danger: ["#B82927", "#F46F68"],
-    "danger-hover": ["#9E1F1E", "#FF8A83"],
-    "on-danger": ["#FFFBFA", "#250706"],
-    info: ["#27639C", "#80B7E7"],
-    scrim: ["rgb(21 30 29 / .36)", "rgb(0 0 0 / .56)"],
+    well: ["#E6E1E3", "#0F090B"],
+    base: ["#F2EFF0", "#171113"],
+    raised: ["#FBF9FA", "#21181B"],
+    overlay: ["#FFFFFF", "#2C2226"],
+    control: ["#EBE6E8", "#352A2E"],
+    "control-hover": ["#E2DCDF", "#42353A"],
+    selected: ["#F4E0E4", "#49282E"],
+    ink: ["#271A1E", "#F2EDED"],
+    "ink-secondary": ["#5C4E52", "#C2B7B9"],
+    "ink-tertiary": ["#6C5F62", "#ADA1A3"],
+    line: ["rgb(39 26 30 / .11)", "rgb(242 237 237 / .10)"],
+    "line-strong": ["rgb(39 26 30 / .22)", "rgb(242 237 237 / .20)"],
+    "line-control": ["#85797D", "#8E8285"],
+    /** The leather: the one thing to do next, and whatever is switched on. */
+    accent: ["#531C26", "#7A2C35"],
+    "accent-hover": ["#6D2833", "#8D363F"],
+    "on-accent": ["#FEF4F4", "#FFF6F6"],
+    /** The same hue as text: links and chosen words. */
+    "accent-ink": ["#732031", "#F1B1B5"],
+    /** The waxed thread: where you are. Current page, chosen tab, how far, and the focus. Never for a decoration. */
+    thread: ["#B56A17", "#F1AF57"],
+    focus: ["#B56A17", "#F1AF57"],
+    success: ["#296A3B", "#76CF8A"],
+    warning: ["#735600", "#E5C95E"],
+    danger: ["#BD1D1B", "#FB8274"],
+    "danger-hover": ["#A91514", "#FF988B"],
+    "on-danger": ["#FFF8F7", "#2B0603"],
+    /** The ground of a button that destroys something. White text on it, in the light and in the dark. */
+    "danger-fill": ["#BD1D1B", "#BF2516"],
+    "danger-fill-hover": ["#A91514", "#D0341F"],
+    /** The part a finger takes: the knob of a switch, the thumb of a slider. */
+    knob: ["#FFFFFF", "#EDE5E6"],
+    info: ["#246099", "#7CBBF0"],
+    scrim: ["rgb(30 21 24 / .34)", "rgb(6 2 3 / .62)"],
   },
   space: { xs: "4px", sm: "8px", md: "12px", lg: "16px", xl: "24px", "2xl": "32px" },
-  radius: { xs: "3px", sm: "6px", md: "10px", lg: "16px", full: "999px" },
-  control: { sm: "24px", md: "28px", lg: "36px", hit: "24px" },
-  width: { hairline: "1px" },
+  // A quarter of the height for what is pressed. A box around such things adds its own padding.
+  radius: { xs: "4px", sm: "7px", md: "9px", lg: "14px", xl: "18px", full: "999px" },
+  control: { sm: "28px", md: "34px", lg: "42px", hit: "24px", box: "18px" },
+  width: {
+    hairline: "1px",
+    /** The line around something to press or fill in. */
+    edge: "1px",
+    /** The focus. */
+    ring: "2px",
+    /** A seam: how thick the thread is, how long a stitch, how far to the next one, and the hole that waits for it. */
+    seam: "2px",
+    stitch: "6px",
+    pitch: "9px",
+    hole: ".9px",
+  },
   font: {
     ui: "system-ui, sans-serif",
+    display: 'Optima, Candara, "Noto Sans", source-sans-pro, system-ui, sans-serif',
     code: '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace',
   },
   shadow: {
-    thumb: ["0 1px 1px rgb(0 0 0 / .08), 0 1px 3px rgb(21 30 29 / .16)", "0 1px 2px rgb(0 0 0 / .5)"],
+    thumb: ["0 0 0 .5px rgb(39 22 27 / .16), 0 1px 2px rgb(39 22 27 / .22)", "0 0 0 .5px rgb(0 0 0 / .5), 0 1px 2px rgb(0 0 0 / .5)"],
+    /** The cut edge under something that can be pressed. It goes when it is pressed. */
+    lip: ["0 1px 0 rgb(39 22 27 / .13)", "0 1px 0 rgb(0 0 0 / .45)"],
+    /** The crease, a line pressed into the leather beside its edge. Only the main button has it. */
+    crease: [
+      "inset 0 0 0 2px #531C26, inset 0 0 0 3px rgb(255 236 236 / .17), 0 1px 0 rgb(39 22 27 / .3)",
+      "inset 0 0 0 2px #7A2C35, inset 0 0 0 3px rgb(255 226 226 / .22), 0 1px 0 rgb(0 0 0 / .5)",
+    ],
+    /** A groove: tracks, wells and fields. */
+    groove: ["inset 0 1px 1px rgb(39 22 27 / .10)", "inset 0 1px 1px rgb(0 0 0 / .4)"],
     float: [
-      "0 1px 2px rgb(21 30 29 / .10), 0 8px 20px -6px rgb(21 30 29 / .20)",
-      "0 0 0 1px rgb(0 0 0 / .5), 0 10px 24px -6px rgb(0 0 0 / .6)",
+      "0 1px 1px rgb(39 22 27 / .08), 0 6px 16px -4px rgb(39 22 27 / .20)",
+      "0 0 0 1px rgb(0 0 0 / .4), 0 10px 24px -6px rgb(0 0 0 / .6)",
     ],
     dialog: [
-      "0 2px 4px rgb(21 30 29 / .10), 0 24px 56px -12px rgb(21 30 29 / .32)",
-      "0 0 0 1px rgb(0 0 0 / .5), 0 28px 64px -12px rgb(0 0 0 / .75)",
+      "0 1px 2px rgb(39 22 27 / .12), 0 22px 48px -14px rgb(39 22 27 / .38)",
+      "0 0 0 1px rgb(0 0 0 / .4), 0 28px 60px -12px rgb(0 0 0 / .75)",
     ],
   },
   dur: { press: "80ms", fast: "140ms", base: "200ms", slow: "280ms", spring: "420ms" },
@@ -102,27 +136,35 @@ export const defaultConfig = {
   z: { pane: "10", dock: "20", pin: "30", popover: "40", dialog: "50", toast: "60" },
   text: {
     caption: { size: "12px", line: "16px", weight: 450 },
-    body: { size: "13px", line: "20px", weight: 450 },
-    strong: { size: "13px", line: "20px", weight: 600 },
+    /** On a control: buttons, tabs, names of fields. */
+    label: { size: "13px", line: "18px", weight: 560 },
+    body: { size: "14px", line: "20px", weight: 420 },
+    strong: { size: "14px", line: "20px", weight: 600 },
     reading: { size: "16px", line: "26px", weight: 400 },
     title: { size: "20px", line: "26px", weight: 600 },
-    headline: { size: "32px", line: "36px", weight: 600 },
+    headline: { size: "34px", line: "40px", weight: 500 },
+    /** A number to be seen from afar. */
+    figure: { size: "30px", line: "34px", weight: 500 },
     /** Text people type into. 16px on touch, or iOS zooms the page. */
-    input: { size: "13px", line: "20px", weight: 450 },
+    input: { size: "14px", line: "20px", weight: 420 },
   },
   keyframes: {
     spin: "to{rotate:1turn}",
     pulse: "50%{opacity:.45}",
+    sew: "to{background-position-x:var(--sew)}",
   },
   screens: { sm: 640, md: 768, lg: 1024, xl: 1280 },
   themes: {},
   media: [
     {
       query: "(pointer: coarse)",
-      control: { sm: "36px", md: "44px", lg: "48px", hit: "44px" },
+      control: { sm: "36px", md: "44px", lg: "50px", hit: "44px", box: "24px" },
+      radius: { sm: "9px", md: "11px" },
       text: {
-        body: { size: "15px", line: "22px" },
-        strong: { size: "15px", line: "22px" },
+        caption: { size: "13px", line: "18px" },
+        label: { size: "15px", line: "20px" },
+        body: { size: "16px", line: "22px" },
+        strong: { size: "16px", line: "22px" },
         input: { size: "16px", line: "22px" },
       },
     },

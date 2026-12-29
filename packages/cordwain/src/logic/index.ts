@@ -4,6 +4,7 @@ export { firstFocus, isRtl, joinRefs, mergeProps, reducedMotion, whenSettled } f
 export { useDrag, type DragMove, type DragOptions } from "./drag";
 export { useLayer, type CloseReason } from "./layers";
 export { useListbox, type ListboxOptions } from "./listbox";
+export { useMark } from "./mark";
 export { useCoarse, useMedia } from "./media";
 export { useMenu, useMenuPanel, type MenuAction, type MenuItem, type MenuOptions, type MenuPanelOptions, type TriggerProps } from "./menu";
 export { readNumber, useNumber, type NumberOptions } from "./number";
@@ -16,6 +17,7 @@ export { useSheet, type SheetOptions } from "./sheet";
 export { useSplitter, type SplitterOptions } from "./splitter";
 export { rubberBand, Speed, Spring, springAt } from "./spring";
 export { closeToast, removeToast, toast, useToasts, type Toast, type ToastOptions } from "./toast";
+export { useSwitchDrag } from "./switch";
 export { useTooltip } from "./tooltip";
 export { useTree, visibleRows, type TreeNode, type TreeRow } from "./tree";
 export { useVirtual, type VirtualOptions } from "./virtual";

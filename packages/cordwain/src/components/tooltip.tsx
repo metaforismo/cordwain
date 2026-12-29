@@ -21,9 +21,9 @@ export function Tooltip({ text, shortcut, placement, isLabel = false, children }
     <>
       {children({ ...tip.anchorProps, "aria-describedby": tip.open && !isLabel ? tip.id : undefined, "aria-keyshortcuts": shortcut && ariaKeys(shortcut) })}
       {tip.mounted && (
-        <div {...tip.panelProps} aria-hidden={isLabel || undefined} {...baseStyle(panel, { display: { default: "none", open: "flex" }, alignItems: "center", gap: 8, px: 8, py: 4, r: "sm", text: "caption", maxW: 280, pointerEvents: "none" })}>
+        <div {...tip.panelProps} aria-hidden={isLabel || undefined} {...baseStyle(panel, { display: { default: "none", open: "flex" }, alignItems: "center", gap: 8, px: 9, py: 5, r: "sm", bg: "ink", color: "base", border: "1px transparent", text: "caption", maxW: 280, pointerEvents: "none" })}>
           {text}
-          {shortcut && <Kbd keys={shortcut} plain />}
+          {shortcut && <Kbd keys={shortcut} plain {...baseStyle({ color: "inherit", opacity: 0.72 })} />}
         </div>
       )}
     </>

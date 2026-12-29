@@ -2,8 +2,9 @@ import type { ReactNode } from "react";
 import { baseStyle, type Classes } from "../style";
 import { useDialog } from "../logic/dialog";
 import { useSheet } from "../logic/sheet";
-import { IconButton } from "./button";
+import { IconButton } from "./icon-button";
 import { CrossIcon } from "./icons";
+import { titled } from "./look";
 
 export interface DialogProps extends Classes {
   readonly open: boolean;
@@ -18,7 +19,7 @@ export interface DialogProps extends Classes {
   readonly dismissable?: boolean;
 }
 
-const surface = baseStyle({ bg: "overlay", color: "ink", text: "body", textAlign: "start", whiteSpace: "normal", cursor: "auto", userSelect: "text", overflow: "hidden", outline: "none" });
+const surface = baseStyle({ bg: "overlay", color: "ink", text: "body", font: "ui", textAlign: "start", whiteSpace: "normal", cursor: "auto", userSelect: "text", overflow: "hidden", outline: "none" });
 const backdrop = baseStyle({
   "::backdrop": {
     bg: "scrim", opacity: { default: 0, open: { default: 1, enter: 0 } }, transition: "opacity, display, overlay", transitionBehavior: "allow-discrete", duration: { default: "press", open: "fast" },
@@ -27,8 +28,8 @@ const backdrop = baseStyle({
 
 function Head({ title, titleId, onClose, center = false }: { readonly title: string; readonly titleId: string; readonly onClose: (() => void) | undefined; readonly center?: boolean }) {
   return (
-    <header {...baseStyle({ display: "flex", alignItems: "center", gap: 12, shrink: 0, ps: 24, pe: 16, pt: center ? 4 : 20, pb: 8 })}>
-      <h2 id={titleId} {...baseStyle({ grow: 1, minW: 0, m: 0, text: "title", textWrap: "balance", overflowWrap: "anywhere" })}>{title}</h2>
+    <header {...baseStyle({ display: "flex", alignItems: "center", gap: 12, shrink: 0, ps: 24, pe: 14, pt: center ? 4 : 18, pb: 6 })}>
+      <h2 id={titleId} {...baseStyle(titled, { grow: 1, minW: 0 })}>{title}</h2>
       {onClose && (
         <IconButton label="Close" tooltip={false} data-close="" onClick={onClose}>
           <CrossIcon />
@@ -47,8 +48,8 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
       {...dialog.dialogProps}
       aria-describedby={description ? dialog.descriptionId : undefined}
       {...baseStyle(surface, backdrop, {
-        display: { default: "none", open: "flex" }, flexDirection: "column", position: "fixed", inset: 0, m: "auto", p: 0, w: width, h: "fit-content", maxW: "calc(100vw - 24px)", maxH: "calc(100dvh - 32px)", border: "line-strong", r: "lg", shadow: "dialog", z: "dialog",
-        opacity: { default: 0, open: { default: 1, enter: 0 } }, scale: { default: 1, open: { default: 1, enter: 0.97 } },
+        display: { default: "none", open: "flex" }, flexDirection: "column", position: "fixed", inset: 0, m: "auto", p: 0, w: width, h: "fit-content", maxW: "calc(100vw - 24px)", maxH: "calc(100dvh - 32px)", border: "line-strong", r: "xl", shadow: "dialog", z: "dialog",
+        opacity: { default: 0, open: { default: 1, enter: 0 } }, scale: { default: 1, open: { default: 1, enter: 0.96 }, reduced: 1 },
         transition: "opacity, scale, display, overlay", transitionBehavior: "allow-discrete", duration: { default: "press", open: "base" }, ease: "out",
       }, { className, style })}
     >
@@ -57,7 +58,7 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
         {description && <p id={dialog.descriptionId} {...baseStyle({ m: 0, color: "ink-secondary", textWrap: "pretty" })}>{description}</p>}
         {children}
       </div>
-      {footer && <footer {...baseStyle({ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 8, shrink: 0, px: 24, py: 16, borderT: "line" })}>{footer}</footer>}
+      {footer && <footer {...baseStyle({ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 8, shrink: 0, px: 24, pt: 14, pb: 18, borderT: "line" })}>{footer}</footer>}
     </dialog>
   );
 }
@@ -83,7 +84,7 @@ export function Sheet({ open, onClose, title, description, children, footer, sid
         display: { default: "none", open: "flex" }, flexDirection: "column", position: "fixed", m: 0, p: 0, border: "line-strong", shadow: "dialog", z: "dialog", willChange: "transform",
         "::backdrop": { bg: "scrim", opacity: "var(--sheet, 0)" as `var(${string}` },
       }, below
-        ? { top: "auto", bottom: 0, insetX: 0, mx: "auto", w: "100%", maxW: 640, maxH: "92dvh", h: stops ? "92dvh" : "auto", r: "16px 16px 0 0", borderB: 0, pb: "env(safe-area-inset-bottom, 0px)" }
+        ? { top: "auto", bottom: 0, insetX: 0, mx: "auto", w: "100%", maxW: 640, maxH: "92dvh", h: stops ? "92dvh" : "auto", r: "$radius-xl $radius-xl 0 0", borderB: 0, pb: "env(safe-area-inset-bottom, 0px)" }
         : { insetY: 0, start: side === "start" ? 0 : "auto", end: side === "end" ? 0 : "auto", w: width, maxW: "calc(100vw - 40px)", h: "100dvh", maxH: "none", borderY: 0 }, { className, style })}
     >
       <div {...sheet.handleProps} {...baseStyle({ shrink: 0, touchAction: "none", userSelect: "none", cursor: below ? { default: "grab", press: "grabbing" } : undefined })}>
@@ -94,7 +95,7 @@ export function Sheet({ open, onClose, title, description, children, footer, sid
         {description && <p id={sheet.descriptionId} {...baseStyle({ m: 0, mb: 16, color: "ink-secondary" })}>{description}</p>}
         {children}
       </div>
-      {footer && <footer {...baseStyle({ display: "flex", justifyContent: "flex-end", gap: 8, shrink: 0, px: 24, py: 16, borderT: "line" })}>{footer}</footer>}
+      {footer && <footer {...baseStyle({ display: "flex", justifyContent: "flex-end", gap: 8, shrink: 0, px: 24, pt: 14, pb: 18, borderT: "line" })}>{footer}</footer>}
     </dialog>
   );
 }

@@ -576,7 +576,7 @@ export const list = [
   test("list: a scroll far away keeps the active row for the screen reader", async (open) => {
     const p = await open("list");
     await p.click("Row 5");
-    await p.run(() => { document.querySelector("[role=listbox]").scrollTop = 100_000; });
+    await p.run(() => { document.querySelector("[role=listbox]").scrollTop = 3570 * document.querySelector("[role=option]").offsetHeight; });
     await p.until(() => document.querySelector("[role=listbox]").textContent.includes("Row 3580"));
     is(await p.run(() => document.getElementById(document.activeElement.getAttribute("aria-activedescendant"))?.textContent), "Row 5");
     await p.key("ArrowDown");

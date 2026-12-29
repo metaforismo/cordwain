@@ -1,9 +1,9 @@
 import { Fragment } from "react";
 import { baseStyle, type Classes } from "../style";
 import { useSelect, type SelectOptions } from "../logic/select";
-import { useField } from "./field";
+import { useField } from "./field-context";
 import { CheckIcon, UpDownIcon } from "./icons";
-import { focusRing, panel, row } from "./look";
+import { panel, row, well } from "./look";
 
 export interface SelectProps<V extends string | number> extends SelectOptions<V>, Classes {
   /** The name, when no `Field` around it gives one. */
@@ -26,9 +26,9 @@ export function Select<V extends string | number>({ label, id, placeholder = "Ch
         {...select.buttonProps}
         {...field}
         aria-label={label}
-        {...baseStyle(focusRing, {
-          display: "inline-flex", alignItems: "center", gap: 6, w: "100%", minW: 0, h: size === "sm" ? "sm" : "md", ps: 8, pe: 4, m: 0, border: { default: "line-control", hover: "ink-tertiary", invalid: "danger" }, r: "sm", bg: { default: "overlay", press: "control" },
-          color: selected ? "ink" : "ink-tertiary", font: "inherit", text: "input", textAlign: "start", cursor: { default: "default", disabled: "not-allowed" }, opacity: { disabled: 0.5 }, touchAction: "manipulation", userSelect: "none",
+        {...baseStyle(well, {
+          display: "inline-flex", alignItems: "center", gap: 8, w: "100%", minW: 0, h: size === "sm" ? "sm" : "md", ps: 11, pe: 8, m: 0, r: size === "sm" ? "sm" : "md", shadow: "lip", bg: { default: "overlay", hover: "raised", press: "control" },
+          color: selected ? "ink" : "ink-tertiary", textAlign: "start", cursor: { default: "default", disabled: "not-allowed" }, opacity: { disabled: 0.5 }, touchAction: "manipulation", userSelect: "none",
         }, { className, style })}
       >
         {selected?.icon}
@@ -40,9 +40,9 @@ export function Select<V extends string | number>({ label, id, placeholder = "Ch
         <div {...select.listProps} aria-label={label} aria-labelledby={field["aria-labelledby"]} {...panel}>
           {options.options.map((o, i) => (
             <Fragment key={o.value}>
-              {o.group && o.group !== options.options[i - 1]?.group && <div role="presentation" {...baseStyle({ ps: 32, pe: 8, pt: i ? 8 : 4, pb: 2, text: "caption", color: "ink-tertiary" })}>{o.group}</div>}
+              {o.group && o.group !== options.options[i - 1]?.group && <div role="presentation" {...baseStyle({ ps: 35, pe: 9, pt: i ? 10 : 5, pb: 3, text: "caption", color: "ink-tertiary" })}>{o.group}</div>}
               <div {...select.optionProps(i)} {...baseStyle(row, { bg: i === select.active ? "control" : "transparent", color: { disabled: "ink-tertiary" }, cursor: { disabled: "not-allowed" } })}>
-                <span {...baseStyle({ w: 16, shrink: 0, color: "accent" })}>{o.value === options.value && <CheckIcon />}</span>
+                <span {...baseStyle({ w: 16, shrink: 0, color: "accent-ink" })}>{o.value === options.value && <CheckIcon />}</span>
                 {o.icon}
                 <span {...baseStyle({ grow: 1, minW: 0 })}>
                   <span {...baseStyle({ display: "block", truncate: true })}>{o.label}</span>

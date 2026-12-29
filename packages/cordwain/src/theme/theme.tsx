@@ -1,4 +1,5 @@
 import { useSyncExternalStore, type ReactNode } from "react";
+import { baseStyle } from "../style";
 
 export { themeScript } from "../style/theme-script";
 
@@ -48,7 +49,7 @@ export const useTheme = (): string => useSyncExternalStore(subscribe, read, () =
 /** Another theme for a part of the page. They nest to any depth. */
 export function Theme({ name, children }: { readonly name: string; readonly children?: ReactNode }) {
   return (
-    <div data-theme={name} style={{ display: "contents", color: "var(--ui-ink)" }}>
+    <div data-theme={name} {...baseStyle({ display: "contents", color: "ink", font: "ui" })}>
       {children}
     </div>
   );

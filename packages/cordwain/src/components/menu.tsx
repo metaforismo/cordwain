@@ -33,10 +33,10 @@ export function MenuPanel(options: MenuPanelOptions) {
   const withMarks = items.some((i) => "checked" in i && i.checked !== undefined);
   const withIcons = items.some((i) => "icon" in i && i.icon);
   return (
-    <div {...menu.menuProps} {...baseStyle(panel, { minW: 180 })}>
+    <div {...menu.menuProps} {...baseStyle(panel, { minW: 200 })}>
       {items.map((item, i) => {
-        if (item.type === "separator") return <div key={i} role="separator" {...baseStyle({ h: "$width-hairline", mx: 4, my: 4, bg: "line-strong" })} />;
-        if (item.type === "heading") return <div key={i} role="presentation" {...baseStyle({ px: 8, pt: 6, pb: 2, text: "caption", color: "ink-tertiary" })}>{item.label}</div>;
+        if (item.type === "separator") return <div key={i} role="separator" {...baseStyle({ h: "$width-hairline", mx: 9, my: 5, bg: "line-strong" })} />;
+        if (item.type === "heading") return <div key={i} role="presentation" {...baseStyle({ px: 9, pt: 7, pb: 3, text: "caption", color: "ink-tertiary" })}>{item.label}</div>;
         const isActive = menu.itemProps(i)["data-active"];
         return (
           <div key={i} {...menu.itemProps(i)} {...baseStyle(row, { bg: isActive ? "control" : "transparent", color: { default: item.danger ? "danger" : "ink", disabled: "ink-tertiary" }, cursor: { disabled: "not-allowed" } })}>
