@@ -17,6 +17,9 @@ export interface WebpackOptions {
   readonly outputCSS?: string;
   readonly tokens?: boolean;
   readonly dev?: boolean;
+  /** True during SSR / React Server Component builds: suppresses client-only DOM CSS injection. */
+  readonly isServer?: boolean;
+  readonly rsc?: boolean;
   readonly session?: CompilerSession;
   readonly wasmPath?: string;
 }
@@ -25,6 +28,8 @@ export interface WebpackLoaderContext {
   readonly resourcePath: string;
   readonly sourceMap?: boolean;
   readonly mode?: string;
+  readonly target?: string;
+  readonly _module?: { readonly layer?: string };
   getOptions?(): WebpackOptions;
   addDependency?(file: string): void;
   callback(err: Error | null, content?: string, map?: unknown): void;
@@ -89,14 +94,35 @@ function sessionForOptions(options: WebpackOptions): CompilerSession {
   return session;
 }
 
+function hasUseClientDirective(source: string): boolean {
+  const head = source.replace(/^\s*(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/\s*)*/, "");
+  return /^["']use client["']\s*;?/.test(head);
+}
+
+function isServerLayer(ctx: WebpackLoaderContext, options: WebpackOptions, source: string): boolean {
+  if (options.rsc === true) return !hasUseClientDirective(source);
+  if (options.isServer === true) return true;
+  const layer = ctx._module?.layer;
+  if (layer && (layer === "rsc" || layer === "sc_server" || layer.includes("server"))) {
+    return !hasUseClientDirective(source);
+  }
+  if (ctx.target && (ctx.target === "node" || ctx.target === "webworker" || ctx.target === "edge-light")) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * Webpack and Turbopack loader function.
  * Can be used directly via `{ loader: cordwainLoaderPath, options }` or called in tests.
+ * In React Server Components / server builds, never injects client-only DOM CSS runtime (`insert.ts`),
+ * so `style()` compiles to pure class names + stateless helpers with zero client code.
  */
 export function cordwainLoader(this: WebpackLoaderContext, source: string, inputMap?: unknown): void {
   const options = this.getOptions ? this.getOptions() : {};
   const session = sessionForOptions(options);
-  const dev = options.dev ?? this.mode === "development";
+  const server = isServerLayer(this, options, source);
+  const dev = server ? false : (options.dev ?? this.mode === "development");
   const out = session.transform(source, this.resourcePath, {
     dev,
     emitMap: this.sourceMap !== false,
