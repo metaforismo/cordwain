@@ -7,3 +7,5 @@ target/
 .vite-temp/
 coverage/
 *.log
+compiler.wasm
+

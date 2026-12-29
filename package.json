@@ -8,11 +8,17 @@
   "scripts": {
     "build": "npm run build --workspace=cordwain",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "bun test packages/cordwain/src test/unit",
+    "test": "bun test packages/cordwain/src test/unit test/parity",
     "test:browser": "node test/browser/run.mjs",
+    "test:hmr": "node test/browser/hmr.mjs",
     "test:package": "npm run build && node test/package.mjs",
     "site": "vite -c site/vite.config.ts",
-    "bench": "node bench/run.mjs"
+    "bench": "node bench/run.mjs",
+    "bench:cold": "node bench/cold-10k.mjs",
+    "bench:single": "node bench/single.mjs",
+    "bench:wasm": "node bench/wasm-size.mjs",
+    "bench:app": "node bench/app-size.mjs",
+    "bench:sizes": "node bench/sizes.mjs"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",

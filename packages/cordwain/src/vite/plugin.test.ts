@@ -9,7 +9,7 @@ function transform(file: string, specifier: string): string | undefined {
   const plugin = cordwain();
   const run = plugin.transform as unknown as (this: object, code: string, id: string) => { code: string } | undefined;
   const code = `import { style } from ${JSON.stringify(specifier)};\nexport const a = <p {...style({ color: "ink" })} />;\n`;
-  return run.call({ error: (e: { message: string }) => { throw new Error(e.message); } }, code, file)?.code;
+  return run.call({ addWatchFile: () => undefined, error: (e: { message: string }) => { throw new Error(e.message); } }, code, file)?.code;
 }
 
 const packages = resolve(import.meta.dir, "../../..");

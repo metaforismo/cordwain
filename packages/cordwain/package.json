@@ -74,9 +74,10 @@
     "README.md"
   ],
   "scripts": {
+    "build:wasm": "cargo build --manifest-path ../../crates/compiler/Cargo.toml --target wasm32-unknown-unknown --release --no-default-features --features wasm && cp ../../crates/compiler/target/wasm32-unknown-unknown/release/cordwain_compiler.wasm ./compiler.wasm",
     "build": "vite build && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "bun test src ../../test/unit"
+    "test": "bun test src ../../test/unit ../../test/parity"
   },
   "peerDependencies": {
     "react": ">=19.0.0"
