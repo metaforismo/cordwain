@@ -6,6 +6,7 @@ import {
 import { DATA } from "./data";
 import { DATES } from "./dates";
 import { FORMS } from "./forms";
+import { MOTION } from "./motion";
 import { NAVIGATION } from "./navigation";
 import { REST } from "./rest";
 import { log } from "./log";
@@ -230,6 +231,7 @@ export const FIXTURES: Readonly<Record<string, ComponentType>> = {
   ...DATA,
   ...DATES,
   ...FORMS,
+  ...MOTION,
   ...NAVIGATION,
   ...REST,
 };

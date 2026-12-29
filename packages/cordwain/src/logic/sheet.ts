@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef } from "react";
 import { useDialog, type DialogOptions } from "./dialog";
 import { isRtl, useLatest } from "./dom";
 import { useDrag } from "./drag";
-import { rubberBand, Speed, Spring } from "./spring";
+import { Glide } from "./glide";
+import { rubberBand, Speed } from "./spring";
 
 export interface SheetOptions extends Pick<DialogOptions, "open" | "onClose"> {
   readonly side: "bottom" | "start" | "end";
@@ -15,24 +16,25 @@ const project = (velocity: number) => velocity * 0.12;
 /** A sheet is one number: how far it is from being fully open, in pixels. A spring moves it, or a finger. */
 export function useSheet({ open, onClose, side, stops }: SheetOptions) {
   const body = useRef<HTMLDivElement>(null);
-  const spring = useRef<Spring>(null);
+  const spring = useRef<Glide>(null);
   const start = useRef(0);
+  /** Which of its places it is at or on its way to. None while a finger has it or it leaves. */
+  const place = useRef(-1);
   const below = side === "bottom";
 
-  const element = () => dialog.ref.current;
   const size = () => {
-    const el = element();
+    const el = dialog.ref.current;
     return el ? (below ? el.offsetHeight : el.offsetWidth) : 1;
   };
   /** Towards the edge it came from is positive. */
-  const sign = () => (below ? 1 : (side === "end") !== isRtl(element()) ? 1 : -1);
-  const draw = (value: number) => {
-    const el = element();
-    if (!el) return;
-    el.style.transform = below ? `translate3d(0,${value}px,0)` : `translate3d(${value * sign()}px,0,0)`;
-    el.style.setProperty("--sheet", String(Math.max(0, Math.min(1, 1 - value / size()))));
-  };
-  const at = () => (spring.current ??= new Spring(0, (v) => draw(v)));
+  const sign = () => (below ? 1 : (side === "end") !== isRtl(dialog.ref.current) ? 1 : -1);
+  const at = () => (spring.current ??= new Glide(() => {
+    const [element, whole, to] = [dialog.ref.current, size(), sign()];
+    return [
+      { element, at: (v) => ({ transform: below ? `translate3d(0,${v}px,0)` : `translate3d(${v * to}px,0,0)` }) },
+      { element, pseudo: "::backdrop", at: (v) => ({ opacity: Math.max(0, Math.min(1, 1 - v / whole)) }) },
+    ];
+  }));
   /** Distances it can rest at, the most open first. */
   const rests = () => (stops?.length ? stops.map((s) => size() * (1 - s)).sort((a, b) => a - b) : [0]);
 
@@ -42,20 +44,23 @@ export function useSheet({ open, onClose, side, stops }: SheetOptions) {
     enter: () => {
       const s = at();
       if (!s.moving && s.value === 0) s.set(size() + 24);
-      s.to(rests().at(-1)!, { response: 0.36, damping: 1 });
+      place.current = rests().length - 1;
+      s.to(rests().at(-1)!, { duration: 0.36 });
     },
     leave: (_, close) => {
+      place.current = -1;
       at().to(size() + 24, {
-        response: 0.3,
+        duration: 0.3,
         done: () => {
           close();
-          at().value = 0;
+          at().clear();
         },
       });
     },
   });
 
   const move = (distance: number) => {
+    place.current = -1;
     const value = start.current + distance;
     // Past fully open it gives way a little and comes back.
     at().set(value < 0 ? rubberBand(value, size()) : value);
@@ -66,12 +71,13 @@ export function useSheet({ open, onClose, side, stops }: SheetOptions) {
     const places = rests();
     const closing = places.at(-1)! + (size() - places.at(-1)!) / 2;
     if (!cancelled && end > closing) {
-      s.to(size() + 24, { velocity, response: 0.3 });
+      s.to(size() + 24, { velocity, duration: 0.3 });
       onClose();
       return;
     }
     const target = places.reduce((best, p) => (Math.abs(p - end) < Math.abs(best - end) ? p : best));
-    s.to(target, { velocity, response: 0.34, damping: Math.abs(velocity) > 400 ? 0.82 : 1 });
+    place.current = places.indexOf(target);
+    s.to(target, { velocity, duration: 0.34, bounce: Math.abs(velocity) > 400 ? 0.18 : 0 });
   };
   const handle = useDrag({
     onStart: (e) => {
@@ -136,7 +142,19 @@ export function useSheet({ open, onClose, side, stops }: SheetOptions) {
       el.removeEventListener("touchcancel", ended);
     };
   }, [below, dialog.mounted, live]);
-  useLayoutEffect(() => () => spring.current?.stop(), []);
+  // A phone that is turned round, or content that grows: the same place, at the new size.
+  const resized = useLatest(() => {
+    const to = rests()[place.current];
+    if (to !== undefined && !at().moving && Math.abs(at().value - to) > 0.5) at().set(to);
+  });
+  useLayoutEffect(() => {
+    const el = dialog.ref.current;
+    if (!el) return undefined;
+    const sizes = new ResizeObserver(resized);
+    sizes.observe(el);
+    return () => sizes.disconnect();
+  }, [dialog.mounted, dialog.ref, resized]);
+  useLayoutEffect(() => () => spring.current?.clear(), []);
 
   return { ...dialog, handleProps: { onPointerDown: handle.onPointerDown }, bodyProps: { ref: body } };
 }

@@ -55,7 +55,7 @@ export function useCarousel(count: number) {
       if (row.current) row.current.scrollLeft = v;
     }));
     if (!move.moving) move.value = el.scrollLeft;
-    move.to(x, { velocity, response: 0.42, done: () => { el.style.scrollSnapType = ""; } });
+    move.to(x, { velocity, duration: 0.42, done: () => { el.style.scrollSnapType = ""; } });
   };
   const go = (i: number) => {
     const to = Math.max(0, Math.min(count - 1, i));

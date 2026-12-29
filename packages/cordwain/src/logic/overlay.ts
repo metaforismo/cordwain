@@ -6,12 +6,14 @@ import { anchorPanel, type Box, type Placement } from "./position";
 /**
  * Keeps something in the page until it has finished leaving. Opening again on the way turns it around where it is.
  * `leave` is what makes it go: hiding the popover, closing the dialog. When it returns true, it calls `done` itself.
+ * `gone` is told when it has left.
  */
-export function usePresence(open: boolean, element: RefObject<HTMLElement | null>, enter: (el: HTMLElement) => void, leave: (el: HTMLElement, done: () => void) => boolean | void): boolean {
+export function usePresence(open: boolean, element: RefObject<HTMLElement | null>, enter: (el: HTMLElement) => void, leave: (el: HTMLElement, done: () => void) => boolean | void, gone?: () => void): boolean {
   const [mounted, setMounted] = useState(open);
   if (open && !mounted) setMounted(true);
   const enterNow = useLatest(enter);
   const leaveNow = useLatest(leave);
+  const goneNow = useLatest(() => gone?.());
   useLayoutEffect(() => {
     const el = element.current;
     if (!mounted || !el) return undefined;
@@ -20,13 +22,18 @@ export function usePresence(open: boolean, element: RefObject<HTMLElement | null
       return undefined;
     }
     let waiting = true;
-    const done = () => waiting && setMounted(false);
+    const done = () => {
+      if (!waiting) return;
+      waiting = false;
+      setMounted(false);
+      goneNow();
+    };
     const stop = leaveNow(el, done) ? undefined : whenSettled(el, done);
     return () => {
       waiting = false;
       stop?.();
     };
-  }, [open, mounted, element, enterNow, leaveNow]);
+  }, [open, mounted, element, enterNow, leaveNow, goneNow]);
   return open || mounted;
 }
 

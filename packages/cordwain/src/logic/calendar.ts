@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEven
 import { addDays, addMonths, clampDay, firstWeekday, monthOf, monthsBetween, pageLocale, today, weekdayOf, type Day } from "./date";
 import { isRtl } from "./dom";
 import { useDrag } from "./drag";
-import { Spring } from "./spring";
+import { Glide } from "./glide";
 
 export interface DayRange {
   readonly from: Day | null;
@@ -90,12 +90,8 @@ export function useCalendar({ ends, range, onChange, min, max, isDisabled, local
   };
 
   // A finger takes the month along. A mouse has the arrows.
-  const spring = useRef<Spring>(null);
-  const slide = () => (spring.current ??= new Spring(0, (x) => {
-    if (!pane.current) return;
-    pane.current.style.translate = x ? `${x}px` : "";
-    pane.current.style.opacity = x ? String(Math.max(0.15, 1 - Math.abs(x) / 260)) : "";
-  }));
+  const spring = useRef<Glide>(null);
+  const slide = () => (spring.current ??= new Glide(() => [{ element: pane.current, at: (x) => ({ translate: `${x}px`, opacity: Math.max(0.15, 1 - Math.abs(x) / 260) }) }]));
   const drag = useDrag({
     threshold: 10,
     late: true,

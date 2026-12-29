@@ -3,7 +3,7 @@ import { baseStyle } from "../style";
 import { useEvent, useLatest, whenSettled } from "../logic/dom";
 import { useDrag } from "../logic/drag";
 import { onModals, topModal } from "../logic/modals";
-import { Spring } from "../logic/spring";
+import { Glide } from "../logic/glide";
 import { closeToast, durationOf, removeToast, useToasts, type Toast } from "../logic/toast";
 import { Button } from "./button";
 import { IconButton } from "./icon-button";
@@ -88,7 +88,7 @@ export function Toaster({ label = "Notifications", limit = 3 }: ToasterProps) {
 
 function ToastItem({ toast: t, paused }: { readonly toast: Toast; readonly paused: { readonly current: boolean } }) {
   const el = useRef<HTMLDivElement>(null);
-  const spring = useRef<Spring>(null);
+  const spring = useRef<Glide>(null);
   const { id, open, version, kind = "info", title, detail, action } = t;
   const left = useRef(0);
   const total = durationOf(t);
@@ -111,11 +111,7 @@ function ToastItem({ toast: t, paused }: { readonly toast: Toast; readonly pause
     return whenSettled(el.current, () => removeToast(id));
   }, [open, id]);
 
-  const at = () => (spring.current ??= new Spring(0, (x) => {
-    if (!el.current) return;
-    el.current.style.transform = x ? `translateX(${x}px)` : "";
-    el.current.style.setProperty("--fade", String(Math.max(0, 1 - Math.abs(x) / 240)));
-  }));
+  const at = () => (spring.current ??= new Glide(() => [{ element: el.current, at: (x) => ({ transform: `translateX(${x}px)`, opacity: Math.max(0, 1 - Math.abs(x) / 240) }) }]));
   const drag = useDrag({
     threshold: 6,
     onStart: (e) => !(e.target instanceof Element && e.target.closest("button")),
@@ -123,7 +119,7 @@ function ToastItem({ toast: t, paused }: { readonly toast: Toast; readonly pause
     onEnd: ({ dx, vx, cancelled }) => {
       if (!cancelled && Math.abs(dx + vx * 0.12) > 110) {
         at().to(Math.sign(dx) * 420, { velocity: vx, done: close });
-      } else at().to(0, { velocity: vx, damping: 0.8 });
+      } else at().to(0, { velocity: vx, bounce: 0.2 });
     },
   });
   const Icon = ICONS[kind];
@@ -136,7 +132,7 @@ function ToastItem({ toast: t, paused }: { readonly toast: Toast; readonly pause
       {...baseStyle({
         display: "flex", alignItems: "flex-start", gap: 10, ps: 14, pe: 8, py: 8, pointerEvents: open ? "auto" : "none", touchAction: "pan-y", userSelect: "none",
         bg: "overlay", color: "ink", text: "body", border: kind === "error" ? "danger" : "line-strong", r: "lg", shadow: "float",
-        opacity: { default: 0, open: { default: "var(--fade, 1)", enter: 0 } }, translate: { default: "0 4px", open: { default: "0 0", enter: "0 12px" } },
+        opacity: { default: 0, open: { default: 1, enter: 0 } }, translate: { default: "0 4px", open: { default: "0 0", enter: "0 12px" } },
         transition: "opacity, translate", duration: { default: "fast", open: "base" }, ease: "out",
       })}
     >

@@ -85,7 +85,7 @@ export function Sheet({ open, onClose, title, description, children, footer, sid
       aria-describedby={description ? sheet.descriptionId : undefined}
       {...baseStyle(surface, {
         display: { default: "none", open: "flex" }, flexDirection: "column", position: "fixed", m: 0, p: 0, border: "line-strong", shadow: "dialog", z: "dialog", willChange: "transform",
-        "::backdrop": { bg: "scrim", opacity: "var(--sheet, 0)" as `var(${string}` },
+        "::backdrop": { bg: "scrim" },
       }, below
         ? { top: "auto", bottom: 0, insetX: 0, mx: "auto", w: "100%", maxW: 640, maxH: "92dvh", h: stops ? "92dvh" : "auto", r: "$radius-xl $radius-xl 0 0", borderB: 0, pb: "env(safe-area-inset-bottom, 0px)" }
         : { insetY: 0, start: side === "start" ? 0 : "auto", end: side === "end" ? 0 : "auto", w: width, maxW: "calc(100vw - 40px)", h: "100dvh", maxH: "none", borderY: 0 }, { className, style })}

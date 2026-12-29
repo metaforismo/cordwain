@@ -11,6 +11,7 @@ export { useDrag, type DragMove, type DragOptions } from "./drag";
 export { accepts, sizeOf, useFiles, type FilesOptions, type Refused } from "./files";
 export { errorsOf, useForm, type Errors, type FormOptions, type Schema } from "./form";
 export { hexOf, hsvOf, type Hsv } from "./hsv";
+export { Glide, type Track } from "./glide";
 export { useHoverCard, type HoverCardOptions } from "./hover-card";
 export { useLayer, type CloseReason } from "./layers";
 export { useListbox, type ListboxOptions } from "./listbox";
@@ -27,7 +28,7 @@ export { piecesOf, useSegments, type Piece, type Segment, type SegmentsOptions }
 export { useSelect, type Option, type SelectOptions } from "./select";
 export { useSheet, type SheetOptions } from "./sheet";
 export { useSplitter, type SplitterOptions } from "./splitter";
-export { rubberBand, Speed, Spring, springAt } from "./spring";
+export { rubberBand, Speed, Spring, springAt, springEase, type MoveOptions, type Moving, type SpringOptions } from "./spring";
 export { closeToast, removeToast, toast, useToasts, type Toast, type ToastOptions } from "./toast";
 export { arrange, nextSort, textOf, useGrid, useMarked, type CellValue, type Filters, type GridOptions, type Sort, type TableColumn } from "./table";
 export { useSwitchDrag } from "./switch";
