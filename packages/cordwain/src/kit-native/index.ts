@@ -52,3 +52,4 @@ export { Badge, type BadgeProps } from "./badge";
 export { Avatar, initials, type AvatarProps } from "./avatar";
 export { EmptyState, type EmptyStateProps } from "./empty-state";
 export { StatusDot, type Status, type StatusDotProps } from "./status-dot";
+export { Card, type CardProps } from "./card";
