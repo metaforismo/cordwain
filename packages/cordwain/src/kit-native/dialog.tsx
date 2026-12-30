@@ -165,7 +165,7 @@ function Panel({ search, groups, dialog = false, narrow, dismissable = true, ale
       hold(false);
     }
     if (open && dragging) return;
-    const goal = open && ready ? target : 0;
+    const goal = (open || env.reducedMotion && layer.mounted) && ready ? target : 0;
     if (instant) {
       if (spring.moving) spring.stop();
       spring.value = goal;

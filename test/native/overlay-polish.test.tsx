@@ -56,3 +56,19 @@ test("expand the stack and keep errors until explicitly closed", async () => {
     expect(one(tree, "alert", "Failure")).toBeDefined();
   } finally { tree.act(() => closeToast()); }
 });
+import { InterruptibleMotionValue, updateNativeEnv } from "../../packages/cordwain/src/native";
+test("reduced motion fades sheets in 120ms", () => {
+  updateNativeEnv({ reducedMotion: true });
+  const original = InterruptibleMotionValue.prototype.to;
+  const transitions: unknown[] = [];
+  InterruptibleMotionValue.prototype.to = function (target, options) {
+    transitions.push(options?.transition);
+    return original.call(this, target, options);
+  };
+  try {
+    const tree = render(h(Combobox<number>, { options: [], value: null, onChange() {} }));
+    press(tree, one(tree, "button"));
+    expect(transitions).toContain("opacity 120ms");
+    expect(styleOf(one(tree, "dialog")).transform).toBeUndefined();
+  } finally { InterruptibleMotionValue.prototype.to = original; }
+});

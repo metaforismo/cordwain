@@ -82,8 +82,8 @@ export function useOverlay({ open, onClose, modal = true, dismissable = true, tr
     let active = true;
     if (open) setPresent(true);
     progress.to(open ? 1 : 0, {
-      transition: duration ? { duration: env.reducedMotion ? 0.12 : open ? duration : 0.15, bounce: 0 } : QUICK,
-      reducedMotion: needsPortalRoot || (!duration && env.reducedMotion),
+      transition: env.reducedMotion ? "opacity 120ms" : duration ? { duration: open ? duration : 0.15, bounce: 0 } : QUICK,
+      reducedMotion: needsPortalRoot,
       onComplete(finished) {
         if (active && finished && !open) setPresent(false);
       },
