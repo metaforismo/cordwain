@@ -429,13 +429,14 @@ function evalDynVal(spec: RawDynVal, env: NativeEnv, currentFontSize?: number): 
       return Math.round(((spec.v / 100) * basis) * 100) / 100;
     }
     case "font":
-      return Math.round(spec.v * env.fontScale * 100) / 100;
+      // React Native applies the reader’s scale to font size and line height.
+      return spec.v;
     case "minH": {
       const scale = env.fontScale > 1 ? env.fontScale : 1;
       return Math.round(spec.v * scale * 100) / 100;
     }
     case "lh": {
-      const fs = currentFontSize ?? 16 * env.fontScale;
+      const fs = currentFontSize ?? 16;
       return Math.round(spec.f * fs * 100) / 100;
     }
     case "align":
@@ -462,7 +463,7 @@ function evalTokenBinding(tb: RawTokenBinding, env: NativeEnv): NativeStyleValue
     }
     const raw = tb.p === "size" ? ts.size : ts.line;
     const px = Number(raw.replace(/px$/, ""));
-    return Number.isFinite(px) ? Math.round(px * env.fontScale * 100) / 100 : undefined;
+    return Number.isFinite(px) ? Math.round(px * 100) / 100 : undefined;
   }
   return undefined;
 }
@@ -502,7 +503,7 @@ function evalSlotValue(rawVal: unknown, spec: RawSlotSpec, env: NativeEnv): Nati
     }
     const raw = spec.sc === "size" ? ts.size : ts.line;
     const px = Number(raw.replace(/px$/, ""));
-    return Number.isFinite(px) ? Math.round(px * env.fontScale * 100) / 100 : undefined;
+    return Number.isFinite(px) ? Math.round(px * 100) / 100 : undefined;
   }
   if (spec.m === 1 || spec.m === 4) {
     let numVal: number | string | undefined;
@@ -527,7 +528,8 @@ function evalSlotValue(rawVal: unknown, spec: RawSlotSpec, env: NativeEnv): Nati
         const src = resolved ?? s;
         if (src.endsWith("rem") || src.endsWith("em")) {
           const n = Number(src.slice(0, src.endsWith("rem") ? -3 : -2));
-          if (Number.isFinite(n)) numVal = Math.round(n * 16 * env.fontScale * 100) / 100;
+          const scale = spec.p === "fontSize" || spec.p === "lineHeight" ? 1 : env.fontScale;
+          if (Number.isFinite(n)) numVal = Math.round(n * 16 * scale * 100) / 100;
         } else if (src.endsWith("px")) {
           const n = Number(src.slice(0, -2));
           if (Number.isFinite(n)) numVal = neg && resolved ? -n : n;
