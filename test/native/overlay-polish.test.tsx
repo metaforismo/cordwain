@@ -1,0 +1,17 @@
+import "./kit-setup";
+import { expect, test } from "bun:test";
+import { byType, call, h, layout, one, press, render, setup, styleOf, textOf } from "./kit-utils";
+const { Combobox, Menu, Button, Popover, ActionSheet, Dialog, AlertDialog, Toaster, toast, closeToast } = await import("../../packages/cordwain/src/kit-native");
+setup();
+test("search uses the trigger placeholder, clears and keeps the selected label leading", () => {
+  const tree = render(h(Combobox<number>, { options: [{ value: 1, label: "Oslo", hint: "Norway" }],
+    placeholder: "Find cities", value: 1, onChange() {}, empty: "Try again" }));
+  press(tree, one(tree, "button"));
+  const input = () => byType(tree, "TextInput")[0]!;
+  expect(input().props.placeholder).toBe("Find cities");
+  expect(styleOf(one(tree, "option", "Oslo")).minHeight).toBe(48);
+  tree.act(() => call(input(), "onChangeText", "xyz"));
+  expect(textOf(one(tree, "dialog"))).toContain("Nothing found for “xyz”Try again");
+  press(tree, one(tree, "button", "Clear search"));
+  expect(input().props.value).toBe("");
+});

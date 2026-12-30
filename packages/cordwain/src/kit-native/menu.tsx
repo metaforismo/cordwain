@@ -110,7 +110,7 @@ export function ContextMenu({ children, ...props }: ContextMenuProps) {
   return <Commands {...props} trigger={children} context />;
 }
 
-function Commands(props: MenuProps & { context?: boolean; label?: string; preview?: ReactNode }) {
+export function Commands(props: MenuProps & { option?: (i: number, choose: () => void) => ReactNode; context?: boolean; label?: string; preview?: ReactNode }) {
   const anchor = useAnchor(props, props.context);
   const { env, open, close } = anchor;
   const [pages, push] = useState<readonly (readonly MenuItem[])[]>([]);
@@ -162,10 +162,11 @@ function Commands(props: MenuProps & { context?: boolean; label?: string; previe
   };
   return <>
     {props.trigger(handlers)}
-    <Floating anchor={anchor} role="menu" label={props.label}>
+    <Floating anchor={anchor} role="menu" label={props.label} style={props.option && { paddingHorizontal: 0 }}>
       {props.preview}
       {pages.length > 0 && <Pressable style={[paint(env, 0, row), touchSize]} onClick={() => push(pages.slice(0, -1))}><Text>Back</Text></Pressable>}
       {items.map((item, index) => {
+        if (props.option) return props.option(index, () => select(index));
         if (item.type === "separator") return <View key={index} style={paint(env, 0, separator)} />;
         if (item.type === "heading") return <Text key={index} text="caption" style={paint(env, 0, inset)}>{item.label}</Text>;
         return <Pressable key={index} role={item.radio ? "menuitemradio" : item.checked !== undefined ? "menuitemcheckbox" : "menuitem"}

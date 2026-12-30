@@ -81,9 +81,13 @@ export function Dialog(props: DialogProps) {
   return <Panel {...props} dialog width={props.width ?? 480} />;
 }
 
-function Panel({ dialog = false, narrow, dismissable = true, alert = false, safeFocus, action = false, open, onClose, title, description, children, footer, side = "bottom", width = 360,
+export function ListPanel(props: SheetProps & { search?: ReactNode; groups: number[] }) {
+  return <Panel {...props} />;
+}
+
+function Panel({ search, groups, dialog = false, narrow, dismissable = true, alert = false, safeFocus, action = false, open, onClose, title, description, children, footer, side = "bottom", width = 360,
   stops, at, onAt, modal = true, scaleBehind = true, style }: SheetProps & DialogProps & {
-    dialog?: boolean; action?: boolean; safeFocus?: React.RefObject<HostHandle | null>;
+    search?: ReactNode; groups?: number[]; dialog?: boolean; action?: boolean; safeFocus?: React.RefObject<HostHandle | null>;
   }) {
   useSyncExternalStore(watchSize, size, size);
   const env = useKit();
@@ -130,7 +134,7 @@ function Panel({ dialog = false, narrow, dismissable = true, alert = false, safe
   const current = below ? at ?? Math.min(index, heights.length - 1) : 0;
   const target = heights[current]!;
   const sign = (side === "end") !== env.rtl ? 1 : -1;
-  const pinned = measured && fixed <= (below ? target : available) / 2;
+  const pinned = measured && (groups ? fixed < target : fixed <= (below ? target : available) / 2);
   const scroll = useRef<HostHandle>(null);
   const offset = useRef(0);
   const [viewport, resize] = useState(0);
@@ -225,6 +229,7 @@ function Panel({ dialog = false, narrow, dismissable = true, alert = false, safe
       <Heading ref={safeFocus ? undefined : layer.title} style={paint(env, 0, grows)}>{title}</Heading>
       {dismissable && !action && <IconButton label="Close" onClick={layer.close}><CrossIcon /></IconButton>}
     </View>
+    {search}
   </View>;
   const buttons = footer != null && <View onLayout={e => sizeFooter(e.nativeEvent.layout.height)}
     style={paint(env, 0, actions)}>{words(footer)}</View>;
@@ -251,12 +256,14 @@ function Panel({ dialog = false, narrow, dismissable = true, alert = false, safe
             <View onLayout={needsPortalRoot && !pinned ? e => measure(e.nativeEvent.layout.height) : undefined}
               style={!pinned && shiftList}>
               {header}
-              <ScrollView {...(pinned ? scrolling : { scrollEnabled: false })} keyboardShouldPersistTaps="handled"
+              <RevealRow.Provider value={revealRow}>
+              <ScrollView {...(groups && !needsPortalRoot ? { stickyHeaderIndices: groups, onContentSizeChange: (_: number, h: number) => sizeBody(h) } : {})} {...(pinned ? scrolling : { scrollEnabled: false })} keyboardShouldPersistTaps="handled"
                 style={pinned ? { height: Math.max(0, height - pad - fixed) } : { flexGrow: 0, flexShrink: 0 }}>
-                <View onLayout={e => sizeBody(e.nativeEvent.layout.height)} style={[paint(env, 0, body), pinned && shiftList]}>
-                  <RevealRow.Provider value={revealRow}>{words(description, true)}{words(children)}</RevealRow.Provider>
-                </View>
+                {groups && !needsPortalRoot ? children : <View onLayout={e => sizeBody(e.nativeEvent.layout.height)} style={[!groups && paint(env, 0, body), pinned && shiftList]}>
+                  {words(description, true)}{words(children)}
+                </View>}
               </ScrollView>
+              </RevealRow.Provider>
               {buttons}
             </View>
           </ScrollView>

@@ -1,15 +1,14 @@
-import { Fragment as Section, useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import type { CommandPaletteProps, Command } from "../components/palette";
 import { match } from "../logic/rank";
-import { Button } from "./button";
-import { Sheet } from "./dialog";
-import { Heading } from "./heading";
-import { Input } from "./input";
-import { Text } from "./text";
+import { ListPanel } from "./dialog";
+import { Choice, Empty, Group, Search } from "./option-row";
+
+
 
 export type { CommandPaletteProps, Command };
 export function CommandPalette({ open, onClose, commands, label = "Commands", placeholder = "Type a command",
-  initialQuery = "", empty = "Nothing found." }: CommandPaletteProps) {
+  initialQuery = "", empty }: CommandPaletteProps) {
   const [query, type] = useState(initialQuery);
   const [recent, remember] = useState<string[]>([]);
   const [index, move] = useState(0);
@@ -29,18 +28,23 @@ export function CommandPalette({ open, onClose, commands, label = "Commands", pl
     onClose();
     command.run();
   }
-  return <Sheet title={label} open={open} onClose={onClose} stops={[1]}>
-    <Input value={query} placeholder={placeholder} accessibilityLabel={label} onChange={value => { type(value); move(0); }}
+  const groups: number[] = [];
+  const rows: React.ReactNode[] = [];
+  found.forEach(({ command, group }, i) => {
+    if (group && group !== found[i - 1]?.group) {
+      groups.push(rows.length);
+      rows.push(<Group key={"group:" + i}>{group}</Group>);
+    }
+    rows.push(<Choice key={"item:" + command.id} {...command} hint={command.shortcut} selected={command === current}
+      divider={i + 1 < found.length && group === found[i + 1]?.group} choose={() => run(command)} />);
+  });
+  return <ListPanel groups={groups} title={label} open={open} onClose={onClose} stops={[1]}
+    search={<Search value={query} placeholder={placeholder} accessibilityLabel={label} onChange={value => { type(value); move(0); }}
       onSubmitEditing={() => run(current)} onKeyPress={({ nativeEvent: { key } }) => {
         if (key === "Escape") onClose();
         if (enabled.length && (key === "ArrowDown" || key === "ArrowUp"))
           move((index + (key === "ArrowDown" ? 1 : -1) + enabled.length) % enabled.length);
-      }} />
-    {!found.length && (typeof empty === "string" ? <Text>{empty}</Text> : empty)}
-    {found.map(({ command, group }, i) => <Section key={command.id}>
-      {group && group !== found[i - 1]?.group && <Heading level={4}>{group}</Heading>}
-      <Button icon={command.icon} disabled={!!command.disabled} pressed={command === current}
-        variant={command === current ? "secondary" : "quiet"} onClick={() => run(command)}>{command.label}</Button>
-    </Section>)}
-  </Sheet>;
+      }} />}>
+    {rows.length ? rows : <Empty query={query}>{empty}</Empty>}
+  </ListPanel>;
 }

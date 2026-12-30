@@ -4,11 +4,10 @@ import type { Load } from "../logic/combobox";
 import type { MenuItem } from "../logic/menu";
 import { match } from "../logic/rank";
 import { Button } from "./button";
-import { Sheet, RevealRow } from "./dialog";
-import { Heading } from "./heading";
-import { Input } from "./input";
+import { ListPanel } from "./dialog";
+import { Choice, Empty, Group, Search } from "./option-row";
 import { FieldContext } from "./input-context";
-import { Menu } from "./menu";
+import { Commands } from "./menu";
 import { Text } from "./text";
 import type { StyleInput } from "./host";
 
@@ -101,33 +100,39 @@ function Picker<V extends Value>(props: SelectProps<V> | (ComboboxProps<V> & { s
       items.push({ label: o.label, checked: values.includes(o.value), disabled: !!o.disabled, keepOpen: !!props.many,
         icon: o.icon, ...(o.hint && { hint: o.hint }), onSelect: () => choose(o) });
     });
-    return <Menu items={items} trigger={trigger => <Button {...trigger} {...button} size={props.size ?? "md"} />} />;
+    return <Commands items={items} option={(i, choose) => {
+      const item = items[i]!;
+      if (item.type === "heading") return <Group key={i}>{item.label}</Group>;
+      if (item.type === "separator") return null;
+      return <Choice key={i} {...item} selected={!!item.checked} choose={choose}
+        divider={i + 1 < items.length && items[i + 1]?.type !== "heading"} />;
+    }} trigger={trigger => <Button {...trigger} {...button} size={props.size ?? "md"} />} />;
   }
   const found = remote || !query ? options : options.flatMap(o => {
     const hit = match(query, o.label);
     return hit ? [{ o, score: hit.score }] : [];
   }).sort((a, b) => b.score - a.score).map(hit => hit.o);
   const create = combo?.onCreate;
+  const groups: number[] = [];
+  const rows: ReactNode[] = [];
+  if (status) rows.push(<Text key="status" role="status">{status}</Text>);
+  else if (!found.length) rows.push(<Empty key="empty" query={query}>{combo?.empty}</Empty>);
+  found.forEach((o, i) => {
+    if (o.group && o.group !== found[i - 1]?.group) {
+      groups.push(rows.length);
+      rows.push(<Group key={"group:" + i}>{o.group}</Group>);
+    }
+    rows.push(<Choice key={"item:" + o.value} {...o} selected={values.includes(o.value)}
+      divider={i + 1 < found.length && o.group === found[i + 1]?.group} choose={() => choose(o)} />);
+  });
+  if (create && query.trim() && !found.some(o => o.label === query.trim()))
+    rows.push(<Button key="create" onClick={() => { create(query.trim()); close(); }}>Add {query.trim()}</Button>);
   return <>
     <Button {...button} size={"size" in props ? props.size ?? "md" : "md"} onClick={() => show(true)} />
-    <Sheet title={label} open={open} onClose={close} stops={combo ? [1] : ["fit"]}>
-      {(combo || options.length >= 15) && <Input accessibilityLabel="Search" value={query} onChange={type} placeholder="Search" />}
-      {status ? <Text role="status">{status}</Text> : !found.length && <Text>{combo?.empty ?? "Nothing found."}</Text>}
-      {found.map((o, index) => <Choice key={o.value} option={o} selected={values.includes(o.value)}
-        heading={o.group !== found[index - 1]?.group} choose={() => choose(o)} />)}
-      {create && query.trim() && !found.some(o => o.label === query.trim()) &&
-        <Button onClick={() => { create(query.trim()); close(); }}>Add {query.trim()}</Button>}
-    </Sheet>
-  </>;
-}
-
-function Choice<V extends Value>({ option, selected, heading, choose }: {
-  option: Option<V>; selected: boolean; heading: boolean; choose: () => void;
-}) {
-  const reveal = useContext(RevealRow);
-  return <>
-    {heading && option.group && <Heading level={4}>{option.group}</Heading>}
-    <Button role="option" onLayout={selected ? e => reveal?.(e.nativeEvent.layout.y) : undefined} variant={selected ? "secondary" : "quiet"} pressed={selected} disabled={!!option.disabled}
-      icon={option.icon} accessibilityHint={option.hint} onClick={choose}>{option.label}</Button>
+    <ListPanel title={label} open={open} onClose={close} stops={combo ? [1] : ["fit"]} groups={groups}
+      search={(combo || options.length >= 15) && <Search accessibilityLabel="Search" value={query} onChange={type}
+        placeholder={combo ? combo.placeholder ?? "Type to find" : "Search"} />}>
+      {rows}
+    </ListPanel>
   </>;
 }
