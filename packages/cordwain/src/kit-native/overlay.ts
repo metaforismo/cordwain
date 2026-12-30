@@ -1,0 +1,120 @@
+import { createElement as h, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { AccessibilityInfo, Animated, focusedField, Keyboard, listenBack, Modal, needsPortalRoot, Pressable, View } from "#platform";
+import { InterruptibleMotionValue } from "../native";
+import type { FingerEvent, HostHandle } from "./host";
+import { paint, useKit } from "./kit";
+import { fill } from "./look";
+import { QUICK } from "./motion";
+import { Portal, PortalHost, usePortalHost } from "./portal";
+
+interface Options {
+  open: boolean;
+  onClose(): void;
+  modal?: boolean;
+  dismissable?: boolean;
+  trigger?: RefObject<HostHandle | null>;
+}
+
+const stack: object[] = [];
+
+export function useOverlay({ open, onClose, modal = true, dismissable = true, trigger }: Options) {
+  const env = useKit();
+  const host = usePortalHost();
+  const [present, setPresent] = useState(open);
+  const mounted = open || present;
+  const [progress] = useState(() => new InterruptibleMotionValue(0));
+  const title = useRef<HostHandle>(null);
+  const body = useRef<HostHandle>(null);
+  const requested = useRef(false);
+  const focused = useRef(false);
+  const finger = useRef<FingerEvent["nativeEvent"] | null>(null);
+  const latest = useRef({ open, onClose });
+  const top = () => stack.at(-1) === progress;
+  function close() {
+    if (!top() || requested.current || !latest.current.open) return;
+    requested.current = true;
+    latest.current.onClose();
+  }
+
+  useLayoutEffect(() => {
+    latest.current = { open, onClose };
+  });
+  useLayoutEffect(() => {
+    if (open) requested.current = false;
+  }, [open]);
+  useLayoutEffect(() => {
+    if (!mounted) return;
+    stack.push(progress);
+    const field = focusedField();
+    const previous = trigger?.current;
+    Keyboard.dismiss();
+    const listener = host && listenBack(() => {
+      if (!top()) return false;
+      close();
+      return true;
+    });
+    return () => {
+      listener?.remove();
+      const restore = top();
+      const index = stack.indexOf(progress);
+      if (index >= 0) stack.splice(index, 1);
+      focused.current = false;
+      if (restore) {
+        field?.focus?.();
+        if (previous) AccessibilityInfo.sendAccessibilityEvent(previous, "focus");
+      }
+    };
+  }, [mounted, host, progress, trigger]);
+
+  useLayoutEffect(() => () => progress.set(0), [progress]);
+  useLayoutEffect(() => {
+    if (!mounted) return;
+    let active = true;
+    if (open) setPresent(true);
+    progress.to(open ? 1 : 0, {
+      transition: QUICK, reducedMotion: env.reducedMotion || needsPortalRoot,
+      onComplete(finished) {
+        if (active && finished && !open) setPresent(false);
+      },
+    });
+    return () => { active = false; };
+  }, [open, mounted, progress, env.reducedMotion]);
+
+  const layerProps = {
+    ref: body,
+    accessibilityViewIsModal: !host && modal || undefined,
+    onAccessibilityEscape: close,
+    onLayout() {
+      const first = title.current ?? body.current;
+      if (first && top() && open && !focused.current) {
+        focused.current = true;
+        AccessibilityInfo.sendAccessibilityEvent(first, "focus");
+      }
+    },
+  };
+  function draw(children: ReactNode, backdrop?: object): ReactNode {
+    if (!mounted) return null;
+    const cover = paint(env, 0, fill);
+    const outside = h(Pressable, {
+      style: [cover, backdrop], accessible: false,
+      onTouchStart(e: FingerEvent) { finger.current = e.nativeEvent; },
+      onTouchMove({ nativeEvent: at }: FingerEvent) {
+        const start = finger.current;
+        if (start && Math.hypot(at.pageX - start.pageX, at.pageY - start.pageY) > 8) finger.current = null;
+      },
+      onTouchCancel() { finger.current = null; },
+      onPress() {
+        if (dismissable && (finger.current || needsPortalRoot)) close();
+        finger.current = null;
+      },
+    });
+    const layer = h(needsPortalRoot ? View : Animated.View, {
+      ...layerProps, style: needsPortalRoot ? cover : [cover, { opacity: progress.animated }],
+      pointerEvents: modal ? "auto" : "box-none",
+    }, modal || dismissable ? outside : null, children);
+    if (host) return h(Portal, { modal, children: layer });
+    return h(Modal, { visible: true, transparent: true, statusBarTranslucent: true, onRequestClose: close },
+      needsPortalRoot ? h(PortalHost, { children: h(Portal, { modal, children: layer }) }) : layer);
+  }
+  return { mounted, progress, layerProps, title, draw, close };
+}

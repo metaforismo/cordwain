@@ -1,17 +1,18 @@
 // The part of React Native the kit uses, so that Cordwain builds without it installed. Apps bring their own types.
 // `tsconfig.json` points "react-native" here.
 import type { ComponentType } from "react";
-import type { HostProps, ImageHostProps, InputHostProps, PressableHostProps, ScrollHostProps, SwitchHostProps, TextHostProps } from "./host";
+import type { HostHandle, ModalHostProps, HostProps, ImageHostProps, InputHostProps, PressableHostProps, ScrollHostProps, SwitchHostProps, TextHostProps } from "./host";
 
 export const View: ComponentType<HostProps>;
 export const Text: ComponentType<TextHostProps>;
 export const Pressable: ComponentType<PressableHostProps>;
-export const TextInput: ComponentType<InputHostProps>;
+export const TextInput: ComponentType<InputHostProps> & { State: { currentlyFocusedInput(): HostHandle | null } };
+export const BackHandler: { addEventListener(event: "hardwareBackPress", fn: () => boolean): { remove(): void } };
 export const ScrollView: ComponentType<ScrollHostProps>;
 export const Image: ComponentType<ImageHostProps>;
 export const Switch: ComponentType<SwitchHostProps>;
 export const ActivityIndicator: ComponentType<HostProps & { readonly color?: string; readonly size?: "small" | "large" | number }>;
-export const Modal: ComponentType<HostProps & { readonly visible?: boolean; readonly transparent?: boolean; readonly onRequestClose?: () => void }>;
+export const Modal: ComponentType<ModalHostProps>;
 export const SafeAreaView: ComponentType<HostProps>;
 
 interface AnimatedValue {

@@ -40,6 +40,10 @@ class Layers {
 }
 
 const Host = createContext<Layers | null>(null);
+export function usePortalHost() {
+  return useContext(Host);
+}
+
 /** Contexts that what is drawn in a portal still reads, though it is drawn elsewhere. */
 const carried: Context<unknown>[] = [ThemeContext as Context<unknown>];
 /** Makes a context of yours reach into portals. Call it where the context is made, not in a component. */

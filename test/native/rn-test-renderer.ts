@@ -257,7 +257,7 @@ export function renderRN(element: ReactElement): RenderedRNTree {
       if (predicate(n)) out.push(n);
       for (const ch of n.children) walk(ch);
     };
-    walk(toJSON());
+    for (const child of container.childNodes) walk(serializeNode(child));
     return out;
   };
 

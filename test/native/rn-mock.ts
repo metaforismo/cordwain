@@ -86,7 +86,7 @@ export const Keyboard = {
     this.listeners.set(event, done);
     return { remove: () => void this.listeners.delete(event) };
   },
-  dismiss: () => void log.dismissed++,
+  dismiss() { typing.current = null; log.dismissed++; },
 };
 export const Linking = { openURL: async (url: string) => void log.opened.push(url) };
 export const I18nManager = { isRTL: false };
@@ -94,3 +94,14 @@ export const Platform = { OS: "ios" };
 export const Appearance = { getColorScheme: () => "light", addChangeListener: () => ({ remove() {} }) };
 export const Dimensions = { get: () => ({ width: 390, height: 844, fontScale: 1 }), addEventListener: () => ({ remove() {} }) };
 export const PixelRatio = { getFontScale: () => 1 };
+
+export const typing = { current: null as null | { focus(): void } };
+Object.assign(TextInput, { State: { currentlyFocusedInput: () => typing.current } });
+const listeners = new Set<() => boolean>();
+export const back = { press: () => [...listeners].reverse().some(fn => fn()) };
+export const BackHandler = {
+  addEventListener(_: string, fn: () => boolean) {
+    listeners.add(fn);
+    return { remove: () => listeners.delete(fn) };
+  },
+};

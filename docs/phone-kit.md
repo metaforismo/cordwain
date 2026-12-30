@@ -46,6 +46,14 @@ Use `tree.act` to change the theme, direction, text scale and reduced motion. Fo
 
 Welt uses a view for modals and safe areas. Its loop stays still. It has no external link opener here. Mount a `PortalHost` to follow environment changes.
 
+## Where overlays open
+
+With a `PortalHost` around the app, overlays share a stack. The host hides the screen beneath a modal layer from screen readers. Back and accessibility escape act on the top layer. The host draws layers above its children, so put app providers above it. For a context provided further down, register it once where it is created with `carryThroughPortals(MyContext)`. The compiler cannot detect an unregistered context.
+
+Without a host, React Native opens a transparent `Modal` in place. This preserves local React contexts and lets Android deliver Back through the modal. The kit requests a translucent status bar. It dismisses the keyboard on entry and restores the previous field after exit. Pass the trigger ref to the overlay for screen reader focus to return.
+
+Welt creates a local portal host inside a view when the app has none. That view cannot hide siblings outside its own tree. Use an app-wide host for modal isolation. The current adapter has no system back, keyboard dismissal, accessibility focus or escape API. The layer appears and disappears immediately.
+
 <!-- platforms:start -->
 ## Phone availability
 

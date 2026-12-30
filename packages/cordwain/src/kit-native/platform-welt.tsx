@@ -105,6 +105,9 @@ export function ActivityIndicator(p: HostProps): ReactNode {
   return <ProgressView {...spoken(p)} style={weltStyle(p.style)} indeterminate />;
 }
 export const Modal = View;
+export const needsPortalRoot = true;
+export const focusedField = (): HostHandle | null => null;
+export const listenBack = (_close: () => boolean) => ({ remove() {} });
 export const SafeAreaView = View;
 export const nativeSafeArea = null;
 

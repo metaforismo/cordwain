@@ -16,7 +16,19 @@ export interface HostHandle {
   measureInWindow?(done: (x: number, y: number, width: number, height: number) => void): void;
 }
 
+export interface ModalHostProps extends HostProps {
+  readonly visible?: boolean;
+  readonly transparent?: boolean;
+  readonly statusBarTranslucent?: boolean;
+  readonly onRequestClose?: () => void;
+}
+
+export interface FingerEvent { readonly nativeEvent: { readonly pageX: number; readonly pageY: number } }
 export interface HostProps {
+  readonly onAccessibilityEscape?: () => void;
+  readonly onTouchStart?: (event: FingerEvent) => void;
+  readonly onTouchMove?: (event: FingerEvent) => void;
+  readonly onTouchCancel?: () => void;
   readonly ref?: Ref<HostHandle> | undefined;
   readonly children?: ReactNode;
   readonly style?: StyleInput;
