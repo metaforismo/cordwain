@@ -39,3 +39,4 @@ export { TextField, type TextFieldProps } from "./text-field";
 export { TextArea, type TextAreaProps } from "./text-area";
 export { PasswordField, type PasswordFieldProps } from "./password-field";
 export { SearchField, type SearchFieldProps } from "./search-field";
+export { InputOTP, type InputOTPProps } from "./input-otp";
