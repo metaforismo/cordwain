@@ -26,6 +26,7 @@ async function measure(name) {
     stdin: { contents: `export ${entry} from "cordwain";`, resolveDir: here("../") },
     conditions: ["react-native"],
     tsconfigRaw: { compilerOptions: {} },
+    define: { __DEV__: "false" },
     bundle: true,
     format: "esm",
     minify: true,
@@ -45,5 +46,7 @@ for (const [name, marker] of Object.entries(controls)) {
   assert.ok(control.text.includes(marker), `Update the ${name} table marker`);
   assert.ok(!button.text.includes(marker), `Button includes the ${name} table`);
 }
-await measure("all");
-assert.ok(button.gzip <= Math.floor(11105 * 1.02), "phone Button grew more than 2% over 11105 bytes gzip");
+await measure("Form");
+const all = await measure("all");
+assert.ok(!all.text.includes("has no field on the screen"), "development warning shipped");
+assert.ok(button.gzip <= 11450, "phone Button exceeds 11450 bytes gzip");

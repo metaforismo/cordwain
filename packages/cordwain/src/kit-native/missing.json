@@ -1,6 +1,5 @@
 [
   {"name": "Button", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
-  {"name": "Button", "prop": "type", "reason": "There is no HTML form on the phone.", "instead": "Call the action in onClick."},
   {"name": "Button", "prop": "form", "reason": "The host cannot submit an HTML form.", "instead": "Call the action in onClick."},
   {"name": "IconButton", "prop": "tooltip", "reason": "The phone kit has no tooltip overlay.", "instead": "Use label and shortcut for spoken help."},
   {"name": "ButtonGroup", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
@@ -33,10 +32,6 @@
   {"name": "NumberField", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
   {"name": "Input", "prop": "name", "reason": "Native views do not submit HTML forms.", "instead": "Keep the value in app state."},
   {"name": "Area", "prop": "name", "reason": "Native views do not submit HTML forms.", "instead": "Keep the value in app state."},
-  {"name": "TextField", "prop": "name", "reason": "Native views do not submit HTML forms.", "instead": "Keep the value in app state."},
-  {"name": "TextArea", "prop": "name", "reason": "Native views do not submit HTML forms.", "instead": "Keep the value in app state."},
-  {"name": "PasswordField", "prop": "name", "reason": "Native views do not submit HTML forms.", "instead": "Keep the value in app state."},
-  {"name": "SearchField", "prop": "name", "reason": "Native views do not submit HTML forms.", "instead": "Keep the value in app state."},
   {"name": "InputOTP", "prop": "name", "reason": "Native views do not submit HTML forms.", "instead": "Keep the value in app state."},
   {"name": "NumberField", "prop": "name", "reason": "Native views do not submit HTML forms.", "instead": "Keep the value in app state."},
   {"name": "NumberField", "prop": "pixelsPerStep", "reason": "There is no drag handle on phones.", "instead": "Type or use the step buttons."},

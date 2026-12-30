@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { useState, type ReactNode } from "react";
 import { View, Text } from "#platform";
 import { baseStyle } from "../style";
@@ -20,7 +21,7 @@ export interface NumberFieldProps extends Omit<NumberOptions, "pixelsPerStep"> {
 const side = baseStyle({ flexDirection: "row", alignItems: "center" });
 const words = baseStyle({ text: "caption", color: "ink-tertiary" });
 
-export function NumberField({ label, id, value, onChange, onCommit, min = -Infinity, max = Infinity, step = 1,
+export const NumberField = /* @__PURE__ */ memo(function NumberField({ label, id, value, onChange, onCommit, min = -Infinity, max = Infinity, step = 1,
   disabled, busy, empty, unit, mark, style }: NumberFieldProps) {
   const env = useKit();
   const [draft, edit] = useState<string | null>(null);
@@ -47,4 +48,4 @@ export function NumberField({ label, id, value, onChange, onCommit, min = -Infin
       inputMode={Number.isInteger(step) ? "numeric" : "decimal"} value={draft ?? String(value ?? "")}
       onChange={edit} onBlur={() => commit(read())} />
   </InputGroup>;
-}
+});

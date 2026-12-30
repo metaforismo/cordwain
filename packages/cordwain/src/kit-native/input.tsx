@@ -1,3 +1,5 @@
+import { memo } from "react";
+import { FormContext } from "./form-context";
 import { useContext, useRef, useState } from "react";
 import { TextInput } from "#platform";
 import { baseStyle } from "../style";
@@ -32,12 +34,15 @@ const bare = baseStyle({ minH: 44, minW: 0, grow: 1, shrink: 1, px: 0 });
 const words = baseStyle({ fontSize: 17, lineHeight: 22, color: "ink", textAlign: "start" });
 const placeholder = baseStyle({ color: "ink-tertiary" });
 
-export function Input({ value, onChange, disabled, busy, readOnly, type = "text", autoComplete, inputMode, enterKeyHint,
+export const Input = /* @__PURE__ */ memo(function Input({ value, onChange, disabled, busy, readOnly, type = "text", autoComplete, inputMode, enterKeyHint,
   onFocus, onBlur, style, ref, required, "aria-invalid": invalid, ...rest }: InputProps) {
   const env = useKit();
   const field = useContext(FieldContext);
   const group = useContext(GroupContext);
   const reveal = useContext(KeyboardContext);
+  const book = useContext(FormContext);
+  const automatic = book && field?.name && !rest.multiline && !enterKeyHint && !rest.onSubmitEditing;
+  const enter = automatic ? field.next ? "next" : "done" : enterKeyHint;
   const label = useLabel(rest.id);
   const own = useRef<HostHandle | null>(null);
   const [focused, focus] = useState(false);
@@ -45,7 +50,9 @@ export function Input({ value, onChange, disabled, busy, readOnly, type = "text"
   const editable = !(off || busy || readOnly || rest.editable === false);
   const look = paint(env, 0, group ? bare : readOnly ? fixed : well, words, !group && focused && ring,
     !group && (invalid ?? field?.invalid) && danger, !group && off && muted);
-  return <TextInput {...rest} {...keyboard(type, inputMode, autoComplete, enterKeyHint)}
+  return <TextInput {...rest} {...keyboard(type, inputMode, autoComplete, enter)}
+    submitBehavior={rest.submitBehavior ?? (rest.multiline ? "newline" : automatic ? "submit" : undefined)}
+    onSubmitEditing={automatic ? () => { if (editable) (field.next ?? book.submit)(); } : rest.onSubmitEditing}
     ref={node => {
       if (rest.id) {
         if (node && !off) inputs.set(rest.id, node);
@@ -67,4 +74,4 @@ export function Input({ value, onChange, disabled, busy, readOnly, type = "text"
     onFocus={() => { if (!off) { focus(true); group?.focus(true); reveal?.(field?.frame.current ?? own.current); onFocus?.(); } }}
     onBlur={() => { focus(false); group?.focus(false); reveal?.(null); onBlur?.(); }}
     style={style ? [look, style] : look} />;
-}
+});

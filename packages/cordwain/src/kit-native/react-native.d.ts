@@ -33,7 +33,9 @@ interface Touch { readonly nativeEvent: { readonly locationX: number; readonly l
 export const PanResponder: {
   create(handlers: Readonly<Record<string, (event: Touch, gesture: Gesture) => unknown>>): { readonly panHandlers: object };
 };
+export type HostInstance = object;
 export const AccessibilityInfo: {
+  sendAccessibilityEvent(host: HostInstance, eventType: 'focus'): void;
   announceForAccessibility(text: string): void;
   isReduceMotionEnabled(): Promise<boolean>;
   addEventListener(event: "reduceMotionChanged", done: (enabled: boolean) => void): { remove(): void };

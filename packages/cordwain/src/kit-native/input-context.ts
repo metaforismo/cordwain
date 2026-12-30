@@ -3,6 +3,8 @@ import type { HostHandle } from "./host";
 
 export interface FieldState {
   id: string;
+  name?: string;
+  next?: () => void;
   label: string;
   hint?: string;
   invalid: boolean;

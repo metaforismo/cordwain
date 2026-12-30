@@ -1,3 +1,4 @@
+import type { HostHandle } from "./host";
 /**
  * Welt's phone host, with the names and props of React Native that the kit speaks. Welt draws less than React Native:
  * what it has no way to do is left out here and said in `docs/phone-kit.md`.
@@ -112,7 +113,7 @@ export const I18nManager = { get isRTL() { return getNativeEnvironment().isRTL; 
 export const Appearance = { getColorScheme: () => getNativeEnvironment().colorScheme, addChangeListener: () => ({ remove() {} }) };
 export const Dimensions = { get: () => ({ ...getNativeEnvironment().window, fontScale: getNativeEnvironment().fontScale }), addEventListener: () => ({ remove() {} }) };
 export const PixelRatio = { getFontScale: () => getNativeEnvironment().fontScale };
-export const AccessibilityInfo = { announceForAccessibility(_: string) {}, isReduceMotionEnabled: async () => getNativeEnvironment().reduceMotion, addEventListener: () => ({ remove() {} }) };
+export const AccessibilityInfo = { sendAccessibilityEvent(host: HostHandle, _: "focus") { host.focus?.(); }, announceForAccessibility(_: string) {}, isReduceMotionEnabled: async () => getNativeEnvironment().reduceMotion, addEventListener: () => ({ remove() {} }) };
 export const Keyboard = { dismiss() {}, addListener: () => ({ remove() {} }) };
 export const Linking = {
   async openURL(url: string): Promise<never> {

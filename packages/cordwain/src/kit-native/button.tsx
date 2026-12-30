@@ -1,3 +1,4 @@
+import { FormContext } from "./form-context";
 import { createContext, useContext, type ReactNode } from "react";
 import { baseStyle } from "../style";
 import { Text, ActivityIndicator } from "#platform";
@@ -8,6 +9,7 @@ import { DISABLED, FOCUS, HOVER, PRESS, SELECTED, paint, slop, useKit } from "./
 
 export interface ButtonProps extends Omit<PressableProps, "children" | "style"> {
   /** Words or views inside the button. */
+  readonly type?: "button" | "reset" | "submit";
   readonly children?: ReactNode;
   /** How much the action stands out. */
   readonly variant?: "primary" | "secondary" | "quiet" | "danger";
@@ -61,8 +63,9 @@ const overlap = baseStyle({ ms: -1 });
 const joinedDown = { transform: [{ translateY: 1 }] };
 const down = { transform: [{ translateY: 1 }, { scale: 0.985 }] };
 
-export function Button({ variant = "secondary", size = "md", busy = false, pressed, disabled = false, children, icon, iconEnd, style, accessibilityState, hitSlop, onClick, onPress, ...rest }: ButtonProps) {
+export function Button({ type, variant = "secondary", size = "md", busy = false, pressed, disabled = false, children, icon, iconEnd, style, accessibilityState, hitSlop, onClick, onPress, ...rest }: ButtonProps) {
   const env = useKit();
+  const book = useContext(FormContext);
   const joint = useContext(Joined);
   const edge = !joint ? null : joint === "middle" ? middle : joint === "start" ? left : right;
   const state = (pressed ? SELECTED : 0) | (disabled ? DISABLED : 0);
@@ -70,7 +73,7 @@ export function Button({ variant = "secondary", size = "md", busy = false, press
   const words = paint(env, state, label, size === "lg" && large, inks[variant]);
   const ink = typeof words.color === "string" ? words.color : undefined;
   return (
-    <Pressable {...rest} disabled={disabled} onClick={busy ? undefined : onClick} onPress={busy ? undefined : onPress}
+    <Pressable {...rest} disabled={disabled} onClick={busy ? undefined : type === "submit" && book ? event => { onClick?.(event); book.submit(); } : onClick} onPress={busy ? undefined : onPress}
       hitSlop={hitSlop ?? (size === "sm" ? smallHit : undefined)}
       accessibilityHint={rest.accessibilityHint ?? described(rest["aria-describedby"])}
       accessibilityState={{ ...accessibilityState, disabled, busy, selected: pressed ?? accessibilityState?.selected }}

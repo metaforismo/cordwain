@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { ReactNode } from "react";
 import { Input, type InputProps } from "./input";
 import { InputGroup } from "./input-group";
@@ -19,10 +20,10 @@ export function counted(value: string, limit: number | undefined, error: FieldBa
   };
 }
 
-export function TextField({ label, hideLabel, hint, optional, style, error, aside, start, end, limit, ...rest }: TextFieldProps) {
+export const TextField = /* @__PURE__ */ memo(function TextField({ name, label, hideLabel, hint, optional, style, error, aside, start, end, limit, ...rest }: TextFieldProps) {
   const input = <Input {...rest} />;
-  return <Field {...{ label, hideLabel, hint, optional, style }} {...counted(rest.value, limit, error, aside)} required={rest.required}>
+  return <Field {...{ name, label, hideLabel, hint, optional, style }} {...counted(rest.value, limit, error, aside)} required={rest.required}>
     {start === undefined && end === undefined ? input :
       <InputGroup start={start} end={end} invalid={rest["aria-invalid"]} disabled={rest.disabled}>{input}</InputGroup>}
   </Field>;
-}
+});

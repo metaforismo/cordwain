@@ -3,12 +3,16 @@ import { createFallbackAnimated } from "../../packages/cordwain/src/native/motio
 import { makeHostComponent } from "./rn-test-renderer";
 
 export const log = {
+  events: [] as {host: object; eventType: "focus"}[],
+  positions: new Map<string, [number, number]>(),
+  draws: new Map<string, number>(),
   announced: [] as string[],
   opened: [] as string[],
   focused: [] as string[],
   loops: 0,
   dismissed: 0,
   clear(): void {
+    this.positions.clear(); this.draws.clear(); this.events.length = 0;
     this.announced.length = this.opened.length = this.focused.length = 0;
     this.loops = this.dismissed = 0;
   },
@@ -24,14 +28,18 @@ const handle = (props: () => Record<string, unknown>) => ({
   },
   scrollTo() {},
   measureInWindow(done: (x: number, y: number, width: number, height: number) => void) {
-    done(10, 20, 300, 44);
+    const [x,y] = log.positions.get(String(props().accessibilityLabel)) ?? [10,20];
+    done(x, y, 300, 44);
   },
 });
 
 export const View = makeHostComponent("View", "rn-view", handle);
 export const Text = makeHostComponent("Text", "rn-text", handle);
 export const Pressable = makeHostComponent("Pressable", "rn-pressable", handle);
-export const TextInput = makeHostComponent("TextInput", "rn-textinput", handle);
+export const TextInput = makeHostComponent("TextInput", "rn-textinput", handle, props => {
+  const name = String(props.accessibilityLabel);
+  log.draws.set(name, (log.draws.get(name) ?? 0) + 1);
+});
 export const ScrollView = makeHostComponent("ScrollView", "rn-scrollview", handle);
 export const Image = makeHostComponent("Image", "rn-image", handle);
 export const Switch = makeHostComponent("Switch", "rn-switch", handle);
@@ -67,6 +75,7 @@ type Responder = Record<string, (event: { nativeEvent: { locationX: number; loca
 export const PanResponder = { create: (handlers: Responder) => ({ panHandlers: { responder: handlers } }) };
 
 export const AccessibilityInfo = {
+  sendAccessibilityEvent(host: object, eventType: "focus") { log.events.push({host,eventType}); },
   announceForAccessibility: (text: string) => void log.announced.push(text),
   isReduceMotionEnabled: () => new Promise<boolean>(() => {}),
   addEventListener: () => ({ remove() {} }),

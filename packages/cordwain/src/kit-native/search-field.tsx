@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { useRef } from "react";
 import { Text, Platform } from "#platform";
 import { TextField, type TextFieldProps } from "./text-field";
@@ -14,7 +15,7 @@ export interface SearchFieldProps extends Omit<TextFieldProps, "start" | "end" |
   readonly look?: "kit" | "system";
 }
 
-export function SearchField({ hideLabel = true, found, look, onSubmit, onSearch, ref, onSubmitEditing, onKeyPress, ...rest }: SearchFieldProps) {
+export const SearchField = /* @__PURE__ */ memo(function SearchField({ hideLabel = true, found, look, onSubmit, onSearch, ref, onSubmitEditing, onKeyPress, ...rest }: SearchFieldProps) {
   const env = useKit();
   const input = useRef<HostHandle | null>(null);
   const editable = !rest.disabled && !rest.busy && !rest.readOnly && rest.editable !== false;
@@ -44,4 +45,4 @@ export function SearchField({ hideLabel = true, found, look, onSubmit, onSearch,
       }} />
     {found !== undefined && <Text role="status" aria-live="polite" style={paint(env, 0, unseen)}>{rest.value ? found + " found" : ""}</Text>}
   </>;
-}
+});

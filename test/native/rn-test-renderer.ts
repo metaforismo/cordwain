@@ -181,8 +181,9 @@ function ensureMiniDom(): MiniDocument {
 }
 
 /** Fabric-shaped mock RN host components that capture exact JS style & event props on the rendered tree. */
-export function makeHostComponent(displayName: string, tag: string, handle?: (props: () => Record<string, unknown>) => object) {
+export function makeHostComponent(displayName: string, tag: string, handle?: (props: () => Record<string, unknown>) => object, draw?: (props: Record<string, unknown>) => void) {
   const Comp = (props: Record<string, unknown>): ReactElement => {
+    draw?.(props);
     const { children, ref, ...rest } = props;
     const latest = useRef(rest);
     latest.current = rest;
