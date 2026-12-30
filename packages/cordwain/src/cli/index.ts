@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { defaultConfig, type Config } from "../style/config";
 import { findRelativeImports, formatDiagnostics, resolveLocalFile } from "../compiler/session";
 import { getWasmCompiler, type CompileTarget, type Diagnostic } from "../compiler/wasm";
+import { phoneDiagnostics } from "./platforms";
 import { THEME_HELP, themeCommand } from "../theme/command";
 
 const HELP = `Cordwain compiler CLI
@@ -144,9 +145,10 @@ function runCheckWasm(args: readonly string[]): number {
       }
     }
 
-    if (res.problems.length) {
+    const problems = target === "web" ? res.problems : phoneDiagnostics(res, code);
+    if (problems.length) {
       fileCodes.set(file, code);
-      for (const d of res.problems) allDiagnostics.push({ ...d, file });
+      for (const d of problems) allDiagnostics.push({ ...d, file });
     }
   }
 
@@ -265,6 +267,11 @@ export function runCli(argv: readonly string[]): number {
     return 0;
   }
   if (argv[0] === "theme") return themeCommand(argv.slice(1));
+  // Only the packaged CLI has the phone availability list.
+  const targetIndex = argv.lastIndexOf("--target");
+  if (argv[0] === "check" && targetIndex > 0 && ["native", "ios", "android", "host"].includes(argv[targetIndex + 1] ?? "")) {
+    return runCheckWasm(argv.slice(1));
+  }
   const nativeBin = findNativeBinary();
   if (nativeBin) {
     const res = spawnSync(nativeBin, [...argv], { stdio: "inherit" });

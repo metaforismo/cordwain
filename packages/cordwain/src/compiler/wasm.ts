@@ -75,7 +75,24 @@ export interface PlatformMatrix {
 
 export type CompileTarget = "web" | "native" | "ios" | "android" | "host";
 
+export interface ComponentPosition {
+  readonly name: string;
+  readonly start: number;
+  readonly end: number;
+  readonly line: number;
+  readonly column: number;
+}
+
+interface ComponentReference extends ComponentPosition {
+  readonly binding: number;
+  readonly attributes?: readonly ComponentPosition[];
+}
+
 export interface CompileResult {
+  /** Phone targets only. A namespace binding has the name "*". */
+  readonly componentImports?: readonly ComponentReference[];
+  /** A named tag inherits its import name. A namespace tag supplies its member name. */
+  readonly jsxUses?: readonly ComponentReference[];
   readonly edits: readonly Edit[];
   readonly atoms: readonly Atom[];
   readonly nativeTables?: Readonly<Record<string, unknown>>;
