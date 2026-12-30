@@ -1,3 +1,4 @@
+import { NoticeSlot, moveNotices } from "./notices";
 import { createContext, useContext, createElement as h, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AccessibilityInfo, Animated, focusedField, Keyboard, listenBack, Modal, needsPortalRoot, Pressable, View } from "#platform";
 import { InterruptibleMotionValue } from "../native";
@@ -52,6 +53,7 @@ export function useOverlay({ open, onClose, modal = true, dismissable = true, tr
     // A nested modal runs its layout effect before its parent on the first commit.
     const child = stack.findIndex(entry => entry.parent === progress);
     stack.splice(child < 0 ? stack.length : child, 0, { id: progress, parent });
+    moveNotices(stack.at(-1)?.id);
     const field = focusedField();
     const previous = trigger?.current;
     Keyboard.dismiss();
@@ -65,6 +67,7 @@ export function useOverlay({ open, onClose, modal = true, dismissable = true, tr
       const restore = top();
       const index = stack.findIndex(entry => entry.id === progress);
       if (index >= 0) stack.splice(index, 1);
+      moveNotices(stack.at(-1)?.id);
       focused.current = false;
       if (restore) {
         field?.focus?.();
@@ -121,7 +124,7 @@ export function useOverlay({ open, onClose, modal = true, dismissable = true, tr
     const layer = h(needsPortalRoot ? View : Animated.View, {
       ...layerProps, style: needsPortalRoot ? cover : [cover, { opacity: progress.animated }],
       pointerEvents: modal ? "auto" : "box-none",
-    }, modal || dismissable ? outside : null, h(ParentLayer.Provider, { value: progress }, children));
+    }, modal || dismissable ? outside : null, h(ParentLayer.Provider, { value: progress }, children), h(NoticeSlot, { id: progress }));
     if (host) return h(Portal, { modal, children: layer });
     return h(Modal, { visible: true, transparent: true, statusBarTranslucent: true, onRequestClose: escape ? close : () => {} },
       needsPortalRoot ? h(PortalHost, { children: h(Portal, { modal, children: layer }) }) : layer);

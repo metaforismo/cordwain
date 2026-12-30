@@ -1,7 +1,7 @@
 /** The only file of the phone kit that knows where its views come from. This is React Native's; Welt's is `platform-welt.tsx`. */
 import { createElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  AccessibilityInfo, ActivityIndicator, Animated, Appearance, BackHandler, Dimensions, I18nManager, Image, Keyboard, Linking, Modal, PanResponder, PixelRatio,
+  AccessibilityInfo, ActivityIndicator, Animated, Appearance, AppState, BackHandler, Dimensions, I18nManager, Image, Keyboard, Linking, Modal, PanResponder, PixelRatio,
   Platform, Pressable, SafeAreaView, ScrollView, Switch, Text, TextInput, View,
 } from "react-native";
 import type { DragHandlers, Host, HostProps, Insets, LoopProps, MovingProps } from "./host";
@@ -102,4 +102,10 @@ export function useKeyboardHeight(): number {
     };
   }, []);
   return height;
+}
+
+export function watchForeground(change: (active: boolean) => void) {
+  change(AppState.currentState == null || AppState.currentState === "active");
+  const subscription = AppState.addEventListener("change", state => change(state === "active"));
+  return () => subscription.remove();
 }

@@ -96,6 +96,12 @@ Combobox always opens a searchable sheet. Pass an array or a loader receiving th
 
 Supply `open`, `onClose` and commands with an id, label and `run` callback. Optional groups and keywords aid browsing and search. Recent commands stay first while the palette is mounted. On hosts that deliver key events, use the arrows to move, Return to run and Escape to leave.
 
+## Toaster
+
+Mount one `Toaster` near the app root. Call `toast("Saved")` from anywhere. Pass an id to update a notice, or call `closeToast(id)` to dismiss it. The newest three show by default. Choose `place="top"` or swipe towards the bottom edge in the default layout. An action takes a label and a run callback. Errors wait for dismissal unless given a duration.
+
+On React Native the clock pauses in the background and during a touch. Welt reports drags but has no foreground, touch-down or announcement API in this adapter. Both routes move notices inside the highest Cordwain overlay.
+
 <!-- platforms:start -->
 ## Phone availability
 
@@ -126,7 +132,6 @@ Use `style` instead of `className` on phones.
 | `Tabs` | Not built for the phone yet. | Use Segmented and show the chosen part. |
 | `TagField` | Not built for the phone yet. | Use TextField and show each tag in a Badge. |
 | `TimeField` | Not built for the phone yet. | Use TextField with a time format hint. |
-| `Toaster` | Not built for the phone yet. | Show a Text message with role set to status. |
 | `Tree` | Not built for the phone yet. | Use nested Stack views with a Button to expand each branch. |
 | `VirtualList` | Not built for the phone yet. | Use FlatList from react-native. |
 | `Area.name` | Native views do not submit HTML forms. | Keep the value in app state. |

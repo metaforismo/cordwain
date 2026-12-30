@@ -79,7 +79,6 @@
   {"name": "TextArea", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
   {"name": "TextField", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
   {"name": "TimeField", "reason": "Not built for the phone yet.", "instead": "Use TextField with a time format hint."},
-  {"name": "Toaster", "reason": "Not built for the phone yet.", "instead": "Show a Text message with role set to status."},
   {"name": "Toggle", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
   {"name": "ToggleGroup", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
   {"name": "Toolbar", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},

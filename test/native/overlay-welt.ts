@@ -122,3 +122,18 @@ for (const hosted of [false, true]) {
     tree.unmount();
   }
 }
+
+const { Toaster, toast, closeToast } = await import("../../packages/cordwain/src/kit-native/toaster");
+for (const hosted of [false, true]) {
+  const children = [h(Toaster, { key: "t" }), h(Dialog, { key: "d", open: true, title: "Later", onClose() {} })];
+  const tree = renderRN(hosted ? h(PortalHost, { children }) : h(View, { children }));
+  tree.act(() => { toast("Notice", { duration: Infinity }); });
+  const card = tree.findAll(n => n.props.accessibilityLabel === "Notice")[0]!;
+  assert.equal(card.props.accessibilityRole, "status");
+  const pan = card.props.onPan;
+  if (typeof pan !== "function") throw new Error("Missing toast pan");
+  tree.act(() => pan({ state: "ended", translationY: 72, velocityY: 0 }));
+  assert.equal(tree.findAll(n => n.props.accessibilityLabel === "Notice").length, 0);
+  tree.act(() => closeToast());
+  tree.unmount();
+}

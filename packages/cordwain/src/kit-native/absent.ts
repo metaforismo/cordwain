@@ -34,7 +34,6 @@ const messages: Record<string, string> = {
   Tabs: "Not built for the phone yet. Use Segmented and show the chosen part.",
   TagField: "Not built for the phone yet. Use TextField and show each tag in a Badge.",
   TimeField: "Not built for the phone yet. Use TextField with a time format hint.",
-  Toaster: "Not built for the phone yet. Show a Text message with role set to status.",
   Tree: "Not built for the phone yet. Use nested Stack views with a Button to expand each branch.",
   VirtualList: "Not built for the phone yet. Use FlatList from react-native.",
 };
@@ -62,6 +61,5 @@ export const Table = /*#__PURE__*/ absent("Table");
 export const Tabs = /*#__PURE__*/ absent("Tabs");
 export const TagField = /*#__PURE__*/ absent("TagField");
 export const TimeField = /*#__PURE__*/ absent("TimeField");
-export const Toaster = /*#__PURE__*/ absent("Toaster");
 export const Tree = /*#__PURE__*/ absent("Tree");
 export const VirtualList = /*#__PURE__*/ absent("VirtualList");

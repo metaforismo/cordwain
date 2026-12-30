@@ -54,3 +54,7 @@ export const Dimensions: {
   addEventListener(event: "change", done: (e: { readonly window: { readonly width: number; readonly height: number; readonly fontScale?: number } }) => void): { remove(): void };
 };
 export const PixelRatio: { getFontScale(): number };
+export const AppState: {
+  readonly currentState: string | null;
+  addEventListener(event: "change", listener: (state: string) => void): { remove(): void };
+};

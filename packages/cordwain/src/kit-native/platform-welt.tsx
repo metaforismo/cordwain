@@ -178,3 +178,8 @@ export const HostMoving: Host<MovingProps> | null = function Moving({ to, instan
     </WeltView>
   );
 };
+
+export function watchForeground(change: (active: boolean) => void) {
+  change(true);
+  return () => {};
+}

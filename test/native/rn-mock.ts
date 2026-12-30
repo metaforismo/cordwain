@@ -107,3 +107,13 @@ export const BackHandler = {
     return { remove: () => listeners.delete(fn) };
   },
 };
+
+const states = new Set<(state: string) => void>();
+export const AppState = {
+  currentState: "active",
+  change(state: string) { this.currentState = state; for (const send of states) send(state); },
+  addEventListener(_: string, send: (state: string) => void) {
+    states.add(send);
+    return { remove() { states.delete(send); } };
+  },
+};

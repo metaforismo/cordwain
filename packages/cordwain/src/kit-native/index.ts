@@ -61,3 +61,4 @@ export type { MenuItem, MenuAction } from "../logic/menu";
 export { Select, Combobox, type SelectProps, type ComboboxProps } from "./select";
 export type { Option, SelectOptions } from "../logic/select";
 export { CommandPalette, type CommandPaletteProps, type Command } from "./palette";
+export { Toaster, toast, closeToast, type ToasterProps, type ToastOptions, type Toast } from "./toaster";
