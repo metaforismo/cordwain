@@ -38,3 +38,4 @@ export { Field, useField, type FieldProps, type FieldBase } from "./field";
 export { TextField, type TextFieldProps } from "./text-field";
 export { TextArea, type TextAreaProps } from "./text-area";
 export { PasswordField, type PasswordFieldProps } from "./password-field";
+export { SearchField, type SearchFieldProps } from "./search-field";

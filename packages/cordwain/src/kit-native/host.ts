@@ -73,6 +73,7 @@ export interface PressableHostProps extends Omit<HostProps, "style"> {
   readonly onBlur?: (() => void) | undefined;
 }
 export interface InputHostProps extends HostProps {
+  readonly clearButtonMode?: "while-editing" | "never" | undefined;
   readonly keyboardType?: string;
   readonly returnKeyType?: string;
   readonly onSelectionChange?: (event: { nativeEvent: { selection: { start: number; end: number } } }) => void;
