@@ -31,3 +31,7 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# The parser is two thirds of the file and a small part of the time. It is built for size, our own code for speed.
+[profile.release.package."*"]
+opt-level = "z"
