@@ -25,3 +25,7 @@ const group = (disabled = false) => render(h(ToggleGroup, { label: "Format", opt
 test("outer height includes the two borders", () => expect(styleOf(one(group(), "group")).minHeight).toBe(44));
 test("cell fits between the borders", () => expect(styleOf(one(group(), "button", "Bold")).minHeight).toBe(42));
 test("cell target includes the borders", () => expect(one(group(), "button", "Bold").props.hitSlop).toEqual({ top: 1, bottom: 1 }));
+test("disabled group dims its entire frame", () => expect(styleOf(one(group(true), "group")).opacity).toBe(0.45));
+test("disabled group leaves cell ink alone", () => expect(styleOf(one(group(true), "button", "Locked")).opacity).toBe(1));
+test("one disabled option dims only itself", () => expect(styleOf(one(group(), "button", "Locked")).opacity).toBe(0.45));
+test("other options retain their ink", () => expect(styleOf(one(group(), "button", "Bold")).opacity ?? 1).toBe(1));
