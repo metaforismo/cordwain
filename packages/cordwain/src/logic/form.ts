@@ -44,7 +44,7 @@ const FAILED = "This could not be sent. Nothing is lost, so try again.";
  * The values of a form, what is wrong with them, and sending them once. Nothing is called wrong before it was sent,
  * and after that a field is right again as soon as it is.
  */
-export function useForm<In extends object, Out = In>({ initial, schema, onSubmit }: FormOptions<In, Out>) {
+export function useFormCore<In extends object, Out = In>({ initial, schema, onSubmit }: FormOptions<In, Out>) {
   const [values, setValues] = useState(initial);
   const [saved, setSaved] = useState(initial);
   const [errors, setErrors] = useState<Errors>(NONE);
@@ -55,7 +55,7 @@ export function useForm<In extends object, Out = In>({ initial, schema, onSubmit
   const now = useRef(values);
   const running = useRef(false);
   const check = useRef(0);
-  const element = useRef<HTMLFormElement>(null);
+
 
   const validate = async (value: In): Promise<{ value: Out } | { errors: Errors }> => {
     if (!schema) return { value: value as unknown as Out };
@@ -103,17 +103,16 @@ export function useForm<In extends object, Out = In>({ initial, schema, onSubmit
     }
   };
 
-  useLayoutEffect(() => {
-    if (!asked) return;
-    const wrong = element.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
-    const usable = "input:not([type=hidden]),textarea,select,button,[tabindex]:not([tabindex='-1'])";
-    const target = wrong?.matches(usable) ? wrong : wrong?.querySelector<HTMLElement>(usable);
-    // Nothing in particular is wrong: then to the message about all of it.
-    (target ?? element.current?.querySelector<HTMLElement>("[data-form-error]"))?.focus();
-  }, [asked]);
+  const latest = useRef(set);
+  latest.current = set;
+  const handlers = useRef(new Map<string, (value: never) => void>());
+  function change<K extends keyof In & string>(name: K) {
+    if (!handlers.current.has(name)) handlers.current.set(name, value => latest.current(name, value));
+    return handlers.current.get(name) as (value: In[K]) => void;
+  }
 
   return {
-    values, errors, busy, sent, set, submit, ref: element,
+    values, errors, busy, sent, set, submit, asked,
     changed: Object.keys(values).some((k) => values[k as keyof In] !== saved[k as keyof In]),
     reset: () => {
       check.current++;
@@ -123,9 +122,24 @@ export function useForm<In extends object, Out = In>({ initial, schema, onSubmit
       setSent(false);
     },
     /** For a control inside a `Field`: its value, its name and what to do when it changes. */
-    bind: <K extends keyof In & string>(name: K) => ({ name, value: values[name], onChange: (value: In[K]) => set(name, value) }),
+    bind: <K extends keyof In & string>(name: K) => ({ name, value: values[name], onChange: change(name) }),
     /** The same with its error, for `TextField` and everything else that has a label itself. */
-    field: <K extends keyof In & string>(name: K) => ({ name, value: values[name], onChange: (value: In[K]) => set(name, value), error: errors[name] }),
+    field: <K extends keyof In & string>(name: K) => ({ name, value: values[name], onChange: change(name), error: errors[name] }),
   };
 }
+export function useForm<In extends object, Out = In>(options: FormOptions<In, Out>) {
+  const { asked, ...state } = useFormCore(options);
+  const element = useRef<HTMLFormElement>(null);
+  useLayoutEffect(() => {
+    if (!asked) return;
+    const wrong = element.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    const usable = "input:not([type=hidden]),textarea,select,button,[tabindex]:not([tabindex='-1'])";
+    const target = wrong?.matches(usable) ? wrong : wrong?.querySelector<HTMLElement>(usable);
+    // Nothing in particular is wrong: then to the message about all of it.
+    (target ?? element.current?.querySelector<HTMLElement>("[data-form-error]"))?.focus();
+  }, [asked]);
+
+  return { ...state, ref: element };
+}
+
 export type FormState = Pick<ReturnType<typeof useForm<Record<string, unknown>, unknown>>, "submit" | "ref" | "errors" | "busy">;
