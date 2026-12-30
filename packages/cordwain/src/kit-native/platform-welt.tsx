@@ -119,15 +119,17 @@ export const Linking = {
     throw kitError("CWK003", `Welt has no way yet to open ${url.slice(0, 80)} outside the app. Give <LinkProvider> a component that does.`);
   },
 };
+class WeltValue {
+  constructor(private value: number) {}
+  setValue(value: number) { this.value = value; }
+  stopAnimation(done?: (value: number) => void) { done?.(this.value); }
+  interpolate() { return {}; }
+}
+
 /** The kit's springs are not run here: Welt moves what is told to move, itself. */
 export const Animated = {
   View,
-  Value: class {
-    constructor(private value: number) {}
-    setValue(value: number) { this.value = value; }
-    stopAnimation(done?: (value: number) => void) { done?.(this.value); }
-    interpolate() { return {}; }
-  },
+  Value: WeltValue,
   spring: () => ({ start() {}, stop() {} }),
   timing: () => ({ start() {}, stop() {} }),
   loop: () => ({ start() {}, stop() {} }),
