@@ -86,6 +86,16 @@ Render the `Menu` trigger with the supplied props, including its ref. Give `item
 
 `Popover` takes a label, trigger and content. Its child function receives a close callback. Below 640 points it opens a sheet unless you set `narrow="window"`. `HoverCard` opens after a hold or pointer delay. Give `Tooltip` a text hint and a child function. A hold shows the hint until 1.5 seconds after release on React Native. Welt lacks release events here, so tap outside to dismiss.
 
+## Select and Combobox
+
+Use `options` with a value, label and optional group, icon, hint or disabled flag. Pass `value` and `onChange`, or set `many` and use an array. `renderValue` draws the selected options. Select opens a menu through seven options, a sheet from eight and a search field from fifteen.
+
+Combobox always opens a searchable sheet. Pass an array or a loader receiving the query and an abort signal. A newer query cancels the last one. Supply `known` for preselected remote labels and `onCreate` to accept a new value.
+
+## CommandPalette
+
+Supply `open`, `onClose` and commands with an id, label and `run` callback. Optional groups and keywords aid browsing and search. Recent commands stay first while the palette is mounted. On hosts that deliver key events, use the arrows to move, Return to run and Escape to leave.
+
 <!-- platforms:start -->
 ## Phone availability
 
@@ -99,8 +109,6 @@ Use `style` instead of `className` on phones.
 | `Carousel` | Not built for the phone yet. | Use a sideways ScrollArea. |
 | `Collapsible` | Not built for the phone yet. | Use a Button to show or hide the content. |
 | `ColorField` | Not built for the phone yet. | Use a TextField for the colour code. |
-| `Combobox` | Not built for the phone yet. | Use SearchField above a RadioGroup. |
-| `CommandPalette` | Not built for the phone yet. | Use a SearchField above a list of buttons. |
 | `DataTable` | Not built for the phone yet. | Use FlatList from react-native with one Card per item. |
 | `DateField` | Not built for the phone yet. | Use TextField and give the date format in hint. |
 | `DatePicker` | Not built for the phone yet. | Use TextField and give the date format in hint. |
@@ -112,7 +120,6 @@ Use `style` instead of `className` on phones.
 | `Menubar` | Phones have no place for it. | Use Toolbar for the main actions. |
 | `NavigationMenu` | Phones have no place for it. | Use Link for each destination. |
 | `Pagination` | Phones have no place for it. | Use a Button for each direction. |
-| `Select` | Not built for the phone yet. | Use RadioGroup, or Segmented for up to five options. |
 | `Splitter` | Phones have no place for it. | Place the two sections in a Stack. |
 | `Stepper` | Not built for the phone yet. | Use Progress and show the current step in a Heading. |
 | `Table` | Not built for the phone yet. | Use FlatList from react-native with one Row per item. |
@@ -125,6 +132,7 @@ Use `style` instead of `className` on phones.
 | `Area.name` | Native views do not submit HTML forms. | Keep the value in app state. |
 | `Button.form` | The host cannot submit an HTML form. | Call the action in onClick. |
 | `Checkbox.name` | Native views do not submit HTML forms. | Keep the value in app state. |
+| `Combobox.name` | Native views do not submit HTML forms. | Keep the value in app state. |
 | `Grid.as` | The host draws a native view. | Set role to describe the view. |
 | `IconButton.tooltip` | The phone kit has no tooltip overlay. | Use label and shortcut for spoken help. |
 | `Input.name` | Native views do not submit HTML forms. | Keep the value in app state. |
@@ -134,6 +142,7 @@ Use `style` instead of `className` on phones.
 | `NumberField.pixelsPerStep` | There is no drag handle on phones. | Type or use the step buttons. |
 | `RadioGroup.name` | Native views do not submit HTML forms. | Keep the value in app state. |
 | `RangeSlider.name` | Native views do not submit HTML forms. | Keep the value in app state. |
+| `Select.name` | Native views do not submit HTML forms. | Keep the value in app state. |
 | `Slider.name` | Native views do not submit HTML forms. | Keep the value in app state. |
 | `Stack.as` | The host draws a native view. | Set role to describe the view. |
 | `Switch.name` | Native views do not submit HTML forms. | Keep the value in app state. |

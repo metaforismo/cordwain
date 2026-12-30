@@ -58,3 +58,6 @@ export { Sheet, type SheetProps, Dialog, type DialogProps, AlertDialog, type Ale
 export * from "./absent";
 export { Menu, ContextMenu, Tooltip, HoverCard, Popover, type MenuProps, type ContextMenuProps, type TooltipProps, type HoverCardProps, type PopoverProps } from "./menu";
 export type { MenuItem, MenuAction } from "../logic/menu";
+export { Select, Combobox, type SelectProps, type ComboboxProps } from "./select";
+export type { Option, SelectOptions } from "../logic/select";
+export { CommandPalette, type CommandPaletteProps, type Command } from "./palette";

@@ -17,8 +17,6 @@ const messages: Record<string, string> = {
   Carousel: "Not built for the phone yet. Use a sideways ScrollArea.",
   Collapsible: "Not built for the phone yet. Use a Button to show or hide the content.",
   ColorField: "Not built for the phone yet. Use a TextField for the colour code.",
-  Combobox: "Not built for the phone yet. Use SearchField above a RadioGroup.",
-  CommandPalette: "Not built for the phone yet. Use a SearchField above a list of buttons.",
   DataTable: "Not built for the phone yet. Use FlatList from react-native with one Card per item.",
   DateField: "Not built for the phone yet. Use TextField and give the date format in hint.",
   DatePicker: "Not built for the phone yet. Use TextField and give the date format in hint.",
@@ -30,7 +28,6 @@ const messages: Record<string, string> = {
   Menubar: "Phones have no place for it. Use Toolbar for the main actions.",
   NavigationMenu: "Phones have no place for it. Use Link for each destination.",
   Pagination: "Phones have no place for it. Use a Button for each direction.",
-  Select: "Not built for the phone yet. Use RadioGroup, or Segmented for up to five options.",
   Splitter: "Phones have no place for it. Place the two sections in a Stack.",
   Stepper: "Not built for the phone yet. Use Progress and show the current step in a Heading.",
   Table: "Not built for the phone yet. Use FlatList from react-native with one Row per item.",
@@ -48,8 +45,6 @@ export const Calendar = /*#__PURE__*/ absent("Calendar");
 export const Carousel = /*#__PURE__*/ absent("Carousel");
 export const Collapsible = /*#__PURE__*/ absent("Collapsible");
 export const ColorField = /*#__PURE__*/ absent("ColorField");
-export const Combobox = /*#__PURE__*/ absent("Combobox");
-export const CommandPalette = /*#__PURE__*/ absent("CommandPalette");
 export const DataTable = /*#__PURE__*/ absent("DataTable");
 export const DateField = /*#__PURE__*/ absent("DateField");
 export const DatePicker = /*#__PURE__*/ absent("DatePicker");
@@ -61,7 +56,6 @@ export const Markdown = /*#__PURE__*/ absent("Markdown");
 export const Menubar = /*#__PURE__*/ absent("Menubar");
 export const NavigationMenu = /*#__PURE__*/ absent("NavigationMenu");
 export const Pagination = /*#__PURE__*/ absent("Pagination");
-export const Select = /*#__PURE__*/ absent("Select");
 export const Splitter = /*#__PURE__*/ absent("Splitter");
 export const Stepper = /*#__PURE__*/ absent("Stepper");
 export const Table = /*#__PURE__*/ absent("Table");

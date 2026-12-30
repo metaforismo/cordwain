@@ -104,3 +104,21 @@ for (const hosted of [false, true]) {
     tree.unmount();
   }
 }
+
+const { Select, Combobox } = await import("../../packages/cordwain/src/kit-native/select");
+const { CommandPalette } = await import("../../packages/cordwain/src/kit-native/palette");
+for (const hosted of [false, true]) {
+  const options = [{ label: "Berlin", value: "BER" }];
+  for (const child of [h(Select<string>, { options, value: null, onChange() {} }),
+    h(Combobox<string>, { options, value: null, onChange() {} }),
+    h(CommandPalette, { open: true, onClose() {}, commands: [] })]) {
+    const tree = renderRN(hosted ? h(PortalHost, { children: child }) : child);
+    if (!tree.findAll(n => n.type === "Scroll").length) {
+      const press = tree.findAll(n => n.type === "Pressable")[0]?.props.onPress;
+      if (typeof press !== "function") throw new Error("Missing picker");
+      tree.act(() => press());
+    }
+    assert.ok(tree.findAll(n => n.type === "Scroll").length);
+    tree.unmount();
+  }
+}

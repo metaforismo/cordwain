@@ -57,6 +57,7 @@ const head = baseStyle({ ps: 24, pe: 14, gap: 12, py: 6 });
 const body = baseStyle({ px: 24, pb: 24, pt: 4, gap: 16 });
 const actions = baseStyle({ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8, px: 24, pt: 14, pb: 18, borderT: "line" });
 const behind = { transform: [{ scale: 0.96 }] };
+export const RevealRow = createContext<((y: number) => void) | null>(null);
 const Parent = createContext<((delta: number) => void) | null>(null);
 const watchSize = (notify: () => void) => nativeEnvStore.subscribeMask(DEP_SIZE, notify);
 const size = () => nativeEnvStore.signatureFor(DEP_SIZE);
@@ -168,6 +169,11 @@ function Panel({ dialog = false, narrow, dismissable = true, alert = false, safe
     if (needsPortalRoot) shift(y);
     else scroll.current?.scrollTo?.({ y, animated: false });
   }
+  const [selectedY, revealRow] = useState<number>();
+  useLayoutEffect(() => {
+    if (!layer.mounted) revealRow(undefined);
+    else if (selectedY !== undefined) scrollTo(Math.max(0, selectedY - (viewport || target) / 2));
+  }, [selectedY, pinned, target, layer.mounted]);
   const [field, focus] = useState<HostHandle | null>(null);
   const reveal = useCallback((node: HostHandle | null, layout = false) => {
     if (!layout) focus(node);
@@ -248,7 +254,7 @@ function Panel({ dialog = false, narrow, dismissable = true, alert = false, safe
               <ScrollView {...(pinned ? scrolling : { scrollEnabled: false })} keyboardShouldPersistTaps="handled"
                 style={pinned ? { height: Math.max(0, height - pad - fixed) } : { flexGrow: 0, flexShrink: 0 }}>
                 <View onLayout={e => sizeBody(e.nativeEvent.layout.height)} style={[paint(env, 0, body), pinned && shiftList]}>
-                  {words(description, true)}{words(children)}
+                  <RevealRow.Provider value={revealRow}>{words(description, true)}{words(children)}</RevealRow.Provider>
                 </View>
               </ScrollView>
               {buttons}
