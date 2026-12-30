@@ -1,0 +1,18 @@
+import "./kit-setup";
+import { expect, test } from "bun:test";
+import { h, render, one, setup, styleOf, press, call, all, layout, byType, textOf } from "./kit-utils";
+import { updateNativeEnv } from "../../packages/cordwain/src/native";
+import { actionCases } from "./kit-action-cases";
+import { gesture } from "./kit-gesture";
+const kit = await import("../../packages/cordwain/src/kit-native");
+setup();
+const { RadioGroup } = kit;
+const options = [{ value: "a", label: "Day" }, { value: "b", label: "Night", hint: "Sleeper", aside: "€40" }, { value: "c", label: "Late", disabled: true }];
+actionCases((p, fire) => h(RadioGroup, { ...p, label: "Time", options, value: "b", onChange: fire }), "radio", "Day", "a");
+const sample = () => render(h(RadioGroup, { label: "Time", options, value: "b", layout: "cards", onChange() {} }));
+test("group role and name", () => expect(one(sample(), "radiogroup","Time").props.accessible).toBe(false));
+test("separate stops", () => expect(all(sample(),"radio").map(n => n.props.accessible)).toEqual([true,true,true]));
+test("checked state", () => expect(all(sample(),"radio").map(n => n.props["aria-checked"])).toEqual([false,true,false]));
+test("option disabled", () => expect(one(sample(),"radio","Late").props.disabled).toBe(true));
+test("hint and aside", () => expect(textOf(all(sample(),"radio")[1]!)).toBe("NightSleeper€40"));
+test("line wraps", () => expect(styleOf(one(render(h(RadioGroup, { options, value: null, layout: "line", onChange() {} })), "radiogroup")).flexWrap).toBe("wrap"));

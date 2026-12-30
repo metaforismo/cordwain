@@ -13,5 +13,7 @@
   {"name": "Switch", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
   {"name": "Switch", "prop": "name", "reason": "Native views do not submit HTML forms.", "instead": "Keep the value in app state."},
   {"name": "Checkbox", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
-  {"name": "Checkbox", "prop": "name", "reason": "Native views do not submit HTML forms.", "instead": "Keep the value in app state."}
+  {"name": "Checkbox", "prop": "name", "reason": "Native views do not submit HTML forms.", "instead": "Keep the value in app state."},
+  {"name": "RadioGroup", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
+  {"name": "RadioGroup", "prop": "name", "reason": "Native views do not submit HTML forms.", "instead": "Keep the value in app state."}
 ]
