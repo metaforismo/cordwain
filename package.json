@@ -6,6 +6,7 @@
     "packages/*"
   ],
   "scripts": {
+    "manifest": "bun site/tools/platforms.ts",
     "build": "npm run build --workspace=cordwain",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "bun test packages/cordwain/src test/unit test/parity",

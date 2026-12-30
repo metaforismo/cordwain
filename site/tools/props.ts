@@ -32,8 +32,8 @@ const say = (parts: readonly ts.SymbolDisplayPart[]) => parts.map((p) => p.text)
 const besides = (node: ts.Node): string => /\/\*\*\s*([^*]*?)\s*\*\/\s*$/.exec(node.getSourceFile().text.slice(node.pos, node.getStart()))?.[1] ?? "";
 
 /** Reads every component the kit exports, with its props, their defaults and what the source says about them. */
-export function readParts(root: string): ReadonlyMap<string, Part> {
-  const entry = resolve(root, "packages/cordwain/src/components/index.ts");
+export function readParts(root: string, entry = "packages/cordwain/src/components/index.ts", attributes?: Map<string, Set<string>>): ReadonlyMap<string, Part> {
+  entry = resolve(root, entry);
   const { config } = ts.readConfigFile(resolve(root, "tsconfig.json"), ts.sys.readFile);
   const { options } = ts.parseJsonConfigFileContent({ ...config, files: [entry], include: [] }, ts.sys, root);
   const program = ts.createProgram([entry], { ...options, noEmit: true });
@@ -72,17 +72,23 @@ export function readParts(root: string): ReadonlyMap<string, Part> {
     if (input && ts.isObjectBindingPattern(input.name)) for (const e of input.name.elements) if (e.initializer) defaults.set((e.propertyName ?? e.name).getText(), e.initializer.getText());
     const taken = call.parameters[0];
     const props: Prop[] = [];
+    const inherited = new Set<string>();
+    attributes?.set(exported.name, inherited);
     const types = new Map<string, string>();
     let also: string | undefined;
     if (taken) for (const p of checker.getTypeOfSymbolAtLocation(taken, at).getProperties()) {
       const where = p.declarations?.[0];
       // What every element has is not listed again on every page.
       if (!where || !where.getSourceFile().fileName.startsWith(own)) {
+        inherited.add(p.name);
         const holder = where?.parent;
         if (holder && ts.isInterfaceDeclaration(holder)) also ??= /^(\w+?)HTMLAttributes$/.exec(holder.name.text)?.[1]?.toLowerCase();
         continue;
       }
-      if (p.name === "className" || p.name === "style") continue;
+      if (p.name === "className" || p.name === "style") {
+        inherited.add(p.name);
+        continue;
+      }
       for (const d of p.declarations ?? []) if (ts.isPropertySignature(d) && d.type) typesIn(d.type, types);
       const optional = Boolean(p.flags & ts.SymbolFlags.Optional);
       // With `many` or without: a prop of two shapes has two types.
