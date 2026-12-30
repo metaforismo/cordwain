@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { baseStyle } from "../style";
 import { Text, ActivityIndicator } from "#platform";
 import { Pressable, type PressableProps } from "./pressable";
@@ -53,10 +53,18 @@ const hidden = baseStyle({ opacity: 0 });
 const spinner = baseStyle({ position: "absolute" });
 const smallHit = slop(36);
 export const rtl = { direction: "rtl" };
+export const Joined = createContext<"start" | "middle" | "end" | null>(null);
+const left = baseStyle({ r: "11px 0 0 11px" });
+const right = baseStyle({ r: "0 11px 11px 0" });
+const middle = baseStyle({ r: 0 });
+const overlap = baseStyle({ ms: -1 });
+const joinedDown = { transform: [{ translateY: 1 }] };
 const down = { transform: [{ translateY: 1 }, { scale: 0.985 }] };
 
 export function Button({ variant = "secondary", size = "md", busy = false, pressed, disabled = false, children, icon, iconEnd, style, accessibilityState, hitSlop, onClick, onPress, ...rest }: ButtonProps) {
   const env = useKit();
+  const joint = useContext(Joined);
+  const edge = !joint ? null : joint === "middle" ? middle : joint === "start" ? left : right;
   const state = (pressed ? SELECTED : 0) | (disabled ? DISABLED : 0);
   const relief = variant === "primary" ? crease : variant === "quiet" ? null : variant === "secondary" && pressed ? groove : lip;
   const words = paint(env, state, label, size === "lg" && large, inks[variant]);
@@ -68,8 +76,8 @@ export function Button({ variant = "secondary", size = "md", busy = false, press
       accessibilityState={{ ...accessibilityState, disabled, busy, selected: pressed ?? accessibilityState?.selected }}
       aria-busy={busy || undefined} aria-selected={pressed}
       style={({ pressed: active, hovered, focused }) => [
-        paint(env, state | (active ? PRESS : 0) | (hovered ? HOVER : 0), face, sizes[size], variants[variant], !disabled && !active && relief, focused && focus),
-        env.rtl && rtl, active && !env.reducedMotion && down, style,
+        paint(env, state | (active ? PRESS : 0) | (hovered ? HOVER : 0), face, sizes[size], variants[variant], !disabled && !active && relief, focused && focus, edge, joint && joint !== "start" && overlap),
+        !joint && env.rtl && rtl, active && !env.reducedMotion && (joint ? joinedDown : down), style,
       ]}>
       {busy && <ActivityIndicator style={paint(env, 0, spinner)} />}
       <Ink.Provider value={busy ? "transparent" : ink}>

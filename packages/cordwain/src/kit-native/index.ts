@@ -19,3 +19,4 @@ export { VisuallyHidden } from "./visually-hidden";
 export type { ClickEvent } from "./kit";
 export { Button, type ButtonProps } from "./button";
 export { IconButton, type IconButtonProps } from "./icon-button";
+export { ButtonGroup, type ButtonGroupProps } from "./button-group";

@@ -1,0 +1,20 @@
+import "./kit-setup";
+import { expect, test } from "bun:test";
+import { h, render, one, setup, styleOf, press, call, log, byType } from "./kit-utils";
+import { actionCases } from "./kit-action-cases";
+import { updateNativeEnv } from "../../packages/cordwain/src/native";
+const kit = await import("../../packages/cordwain/src/kit-native");
+setup();
+const { ButtonGroup, Button } = kit;
+actionCases((props, fire) => h(ButtonGroup, { label: "Zoom", children: h(Button, { ...props, onClick: fire }, "In") }), "button", "In", expect.objectContaining({ type: "click" }));
+test("group label, style and joined edges mirror in RTL", () => {
+  const tree = render(h(ButtonGroup, { label: "Zoom", style: { margin: 3 }, children: ["Out","Reset","In"].map(s => h(Button, { key: s }, s)) }));
+  expect(styleOf(one(tree, "group", "Zoom")).margin).toBe(3);
+  const faces = () => ["Out", "Reset", "In"].map(name => styleOf(one(tree, "button", name)));
+  const before = faces();
+  expect(before[0]).toMatchObject({ borderTopStartRadius: 11, borderBottomStartRadius: 11, borderTopEndRadius: 0, borderBottomEndRadius: 0 });
+  expect(before[1]).toMatchObject({ borderRadius: 0, marginStart: -1 });
+  expect(before[2]).toMatchObject({ borderTopStartRadius: 0, borderBottomStartRadius: 0, borderTopEndRadius: 11, borderBottomEndRadius: 11, marginStart: -1 });
+  tree.act(() => void updateNativeEnv({ rtl: true }));
+  expect(faces()).toEqual(before);
+});
