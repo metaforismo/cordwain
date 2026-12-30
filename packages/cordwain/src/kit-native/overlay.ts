@@ -1,4 +1,4 @@
-import { createElement as h, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, createElement as h, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AccessibilityInfo, Animated, focusedField, Keyboard, listenBack, Modal, needsPortalRoot, Pressable, View } from "#platform";
 import { InterruptibleMotionValue } from "../native";
 import type { FingerEvent, HostHandle, OverlayEvents } from "./host";
@@ -15,11 +15,13 @@ interface Options {
   trigger?: RefObject<HostHandle | null>;
 }
 
-const stack: object[] = [];
+const ParentLayer = createContext<object | null>(null);
+const stack: { id: object; parent: object | null }[] = [];
 
 export function useOverlay({ open, onClose, modal = true, dismissable = true, trigger }: Options) {
   const env = useKit();
   const host = usePortalHost();
+  const parent = useContext(ParentLayer);
   const [present, setPresent] = useState(open);
   const mounted = open || present;
   const [progress] = useState(() => new InterruptibleMotionValue(0));
@@ -29,7 +31,7 @@ export function useOverlay({ open, onClose, modal = true, dismissable = true, tr
   const focused = useRef(false);
   const finger = useRef<FingerEvent["nativeEvent"] | null>(null);
   const latest = useRef({ open, onClose });
-  const top = () => stack.at(-1) === progress;
+  const top = () => stack.at(-1)?.id === progress;
   function close() {
     if (!top() || requested.current || !latest.current.open) return;
     requested.current = true;
@@ -44,7 +46,9 @@ export function useOverlay({ open, onClose, modal = true, dismissable = true, tr
   }, [open]);
   useLayoutEffect(() => {
     if (!mounted) return;
-    stack.push(progress);
+    // A nested modal runs its layout effect before its parent on the first commit.
+    const child = stack.findIndex(entry => entry.parent === progress);
+    stack.splice(child < 0 ? stack.length : child, 0, { id: progress, parent });
     const field = focusedField();
     const previous = trigger?.current;
     Keyboard.dismiss();
@@ -56,7 +60,7 @@ export function useOverlay({ open, onClose, modal = true, dismissable = true, tr
     return () => {
       listener?.remove();
       const restore = top();
-      const index = stack.indexOf(progress);
+      const index = stack.findIndex(entry => entry.id === progress);
       if (index >= 0) stack.splice(index, 1);
       focused.current = false;
       if (restore) {
@@ -64,7 +68,7 @@ export function useOverlay({ open, onClose, modal = true, dismissable = true, tr
         if (previous) AccessibilityInfo.sendAccessibilityEvent(previous, "focus");
       }
     };
-  }, [mounted, host, progress, trigger]);
+  }, [mounted, host, progress, trigger, parent]);
 
   useLayoutEffect(() => () => progress.set(0), [progress]);
   useLayoutEffect(() => {
@@ -113,7 +117,7 @@ export function useOverlay({ open, onClose, modal = true, dismissable = true, tr
     const layer = h(needsPortalRoot ? View : Animated.View, {
       ...layerProps, style: needsPortalRoot ? cover : [cover, { opacity: progress.animated }],
       pointerEvents: modal ? "auto" : "box-none",
-    }, modal || dismissable ? outside : null, children);
+    }, modal || dismissable ? outside : null, h(ParentLayer.Provider, { value: progress }, children));
     if (host) return h(Portal, { modal, children: layer });
     return h(Modal, { visible: true, transparent: true, statusBarTranslucent: true, onRequestClose: close },
       needsPortalRoot ? h(PortalHost, { children: h(Portal, { modal, children: layer }) }) : layer);

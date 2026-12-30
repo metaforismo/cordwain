@@ -59,7 +59,7 @@ const spoken = (p: HostProps) => ({
 });
 
 export function View(p: HostProps): ReactNode {
-  return <WeltView {...spoken(p)} style={weltStyle(p.style)}>{p.children}</WeltView>;
+  return <WeltView {...spoken(p)} onPan={"onPan" in p ? p.onPan : undefined} style={weltStyle(p.style)}>{p.children}</WeltView>;
 }
 export function Text(p: TextHostProps): ReactNode {
   return <WeltText {...spoken(p)} style={weltStyle(p.style)} numberOfLines={p.numberOfLines} selectable={p.selectable} onPress={p.onPress}>{p.children}</WeltText>;
@@ -93,7 +93,7 @@ export function TextInput(p: InputHostProps): ReactNode {
   );
 }
 export function ScrollView(p: ScrollHostProps): ReactNode {
-  return <Scroll {...spoken(p)} style={weltStyle(p.style)} horizontal={p.horizontal}>{p.children}</Scroll>;
+  return <Scroll {...spoken(p)} style={weltStyle(p.style)} horizontal={p.horizontal} scrollEnabled={p.scrollEnabled}>{p.children}</Scroll>;
 }
 export function Image(p: ImageHostProps): ReactNode {
   return <WeltImage {...spoken(p)} style={weltStyle(p.style)} source={typeof p.source === "object" ? p.source.uri : String(p.source)} resizeMode={p.resizeMode} />;

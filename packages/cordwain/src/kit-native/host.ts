@@ -121,6 +121,7 @@ export interface InputHostProps extends HostProps {
   readonly onContentSizeChange?: ((event: { readonly nativeEvent: { readonly contentSize: { readonly width: number; readonly height: number } } }) => void) | undefined;
 }
 export interface ScrollHostProps extends HostProps {
+  readonly scrollEnabled?: boolean;
   readonly horizontal?: boolean | undefined;
   readonly contentContainerStyle?: StyleInput;
   readonly keyboardShouldPersistTaps?: "always" | "never" | "handled" | undefined;
@@ -149,6 +150,7 @@ export interface DragHandlers {
   readonly axis: "x" | "y";
   /** Takes the finger already when it comes down, as a slider does. */
   readonly immediate?: boolean;
+  readonly singleTouch?: boolean;
   readonly canYield?: () => boolean;
   /** Where it came down, inside the view. */
   onStart(at: { readonly x: number; readonly y: number }): void;

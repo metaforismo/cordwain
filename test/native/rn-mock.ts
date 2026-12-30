@@ -3,6 +3,7 @@ import { createFallbackAnimated } from "../../packages/cordwain/src/native/motio
 import { makeHostComponent } from "./rn-test-renderer";
 
 export const log = {
+  scrolls: [] as number[],
   events: [] as {host: object; eventType: "focus"}[],
   positions: new Map<string, [number, number]>(),
   draws: new Map<string, number>(),
@@ -12,6 +13,7 @@ export const log = {
   loops: 0,
   dismissed: 0,
   clear(): void {
+    this.scrolls.length = 0;
     this.positions.clear(); this.draws.clear(); this.events.length = 0;
     this.announced.length = this.opened.length = this.focused.length = 0;
     this.loops = this.dismissed = 0;
@@ -26,7 +28,7 @@ const handle = (props: () => Record<string, unknown>) => ({
   blur() {
     (props().onBlur as (() => void) | undefined)?.();
   },
-  scrollTo() {},
+  scrollTo({ y }: { y: number }) { log.scrolls.push(y); },
   measureInWindow(done: (x: number, y: number, width: number, height: number) => void) {
     const [x,y] = log.positions.get(String(props().accessibilityLabel)) ?? [10,20];
     done(x, y, 300, 44);

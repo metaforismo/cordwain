@@ -37,7 +37,6 @@ const messages: Record<string, string> = {
   Pagination: "Phones have no place for it. Use a Button for each direction.",
   Popover: "Not built for the phone yet. Show a Card below the trigger.",
   Select: "Not built for the phone yet. Use RadioGroup, or Segmented for up to five options.",
-  Sheet: "Not built for the phone yet. Use Modal from react-native with a Card at the bottom.",
   Splitter: "Phones have no place for it. Place the two sections in a Stack.",
   Stepper: "Not built for the phone yet. Use Progress and show the current step in a Heading.",
   Table: "Not built for the phone yet. Use FlatList from react-native with one Row per item.",
@@ -76,7 +75,6 @@ export const NavigationMenu = /*#__PURE__*/ absent("NavigationMenu");
 export const Pagination = /*#__PURE__*/ absent("Pagination");
 export const Popover = /*#__PURE__*/ absent("Popover");
 export const Select = /*#__PURE__*/ absent("Select");
-export const Sheet = /*#__PURE__*/ absent("Sheet");
 export const Splitter = /*#__PURE__*/ absent("Splitter");
 export const Stepper = /*#__PURE__*/ absent("Stepper");
 export const Table = /*#__PURE__*/ absent("Table");

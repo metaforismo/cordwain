@@ -50,3 +50,20 @@ for (const hosted of [false, true]) {
   assert.equal(tree.findAll(n => n.props.testID === "inside").length, 0);
   tree.unmount();
 }
+
+Object.assign(env, { keyboardHeight: 0, safeArea: { top: 24, bottom: 20, left: 0, right: 0 } });
+const { Sheet } = await import("../../packages/cordwain/src/kit-native/dialog");
+for (const hosted of [false, true]) {
+  let closed = 0;
+  const sheet = h(Sheet, { open: true, title: "Train", stops: [320], onClose: () => closed++ });
+  const tree = renderRN(hosted ? h(PortalHost, { children: sheet }) : sheet);
+  const panel = tree.findAll(n => n.props.accessibilityRole === "dialog")[0]!;
+  assert.equal((panel.props.style as {paddingBottom:number}).paddingBottom, 20);
+  const pan = panel.props.onPan;
+  if (typeof pan !== "function") throw new Error("Missing sheet pan");
+  for (const state of ["began", "changed", "ended"]) {
+    tree.act(() => pan({ state, translationY: 260, velocityY: 200, translationX: 0, velocityX: 0 }));
+  }
+  assert.equal(closed, 1);
+  tree.unmount();
+}

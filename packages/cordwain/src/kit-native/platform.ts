@@ -53,7 +53,10 @@ export function useDrag(drag: DragHandlers): object {
       // A press underneath gives way once the finger is clearly dragging.
       onMoveShouldSetPanResponderCapture: wants,
       onPanResponderGrant: (event) => latest.current.onStart({ x: event.nativeEvent.locationX, y: event.nativeEvent.locationY }),
-      onPanResponderMove: (_, g) => latest.current.onMove({ dx: g.dx, dy: g.dy }),
+      onPanResponderMove: (event, g) => {
+        if (latest.current.singleTouch && g.numberActiveTouches > 1) end(true)(event, g);
+        else latest.current.onMove({ dx: g.dx, dy: g.dy });
+      },
       onPanResponderRelease: end(false),
       onPanResponderTerminate: end(true),
       onPanResponderTerminationRequest: () => latest.current.canYield?.() ?? false,

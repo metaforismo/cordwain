@@ -29,7 +29,7 @@ export const Animated: {
   loop(animation: Animation): Animation;
   sequence(animations: readonly Animation[]): Animation;
 };
-interface Gesture { readonly dx: number; readonly dy: number; readonly vx: number; readonly vy: number }
+interface Gesture { readonly numberActiveTouches: number; readonly dx: number; readonly dy: number; readonly vx: number; readonly vy: number }
 interface Touch { readonly nativeEvent: { readonly locationX: number; readonly locationY: number } }
 export const PanResponder: {
   create(handlers: Readonly<Record<string, (event: Touch, gesture: Gesture) => unknown>>): { readonly panHandlers: object };

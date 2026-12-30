@@ -54,4 +54,5 @@ export { EmptyState, type EmptyStateProps } from "./empty-state";
 export { StatusDot, type Status, type StatusDotProps } from "./status-dot";
 export { Card, type CardProps } from "./card";
 export { Kbd, type KbdProps } from "./kbd";
+export { Sheet, type SheetProps } from "./dialog";
 export * from "./absent";

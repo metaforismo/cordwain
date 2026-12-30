@@ -66,7 +66,7 @@
   {"name": "Segmented", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
   {"name": "Select", "reason": "Not built for the phone yet.", "instead": "Use RadioGroup, or Segmented for up to five options."},
   {"name": "Separator", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
-  {"name": "Sheet", "reason": "Not built for the phone yet.", "instead": "Use Modal from react-native with a Card at the bottom."},
+  {"name": "Sheet", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
   {"name": "Skeleton", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
   {"name": "Slider", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
   {"name": "Slider", "prop": "name", "reason": "Native views do not submit HTML forms.", "instead": "Keep the value in app state."},

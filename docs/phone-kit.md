@@ -54,6 +54,20 @@ Without a host, React Native opens a transparent `Modal` in place. This preserve
 
 Welt creates a local portal host inside a view when the app has none. That view cannot hide siblings outside its own tree. Use an app-wide host for modal isolation. The current adapter has no system back, keyboard dismissal, accessibility focus or escape API. The layer appears and disappears immediately.
 
+## Sheet
+
+```tsx
+<Sheet open={open} onClose={() => setOpen(false)} title="Departure"
+  stops={[320, 0.9]} at={stop} onAt={setStop}
+  footer={<Button variant="primary" onClick={save}>Save</Button>}>
+  <TextField label="Station" value={station} onChange={setStation} />
+</Sheet>
+```
+
+A bottom sheet starts at the first stop. Give a fraction of the available sheet height, a number of points above one, or `"fit"` for the measured content (the default). `at` is a zero-based index into your array. Leave it out to let the sheet remember its own stop. The heading and footer scroll with the contents so long text remains reachable. Use `side="start"` or `side="end"` with `width` for a side panel. A nested sheet scales its parent unless you set `scaleBehind={false}`.
+
+For a nonmodal sheet use `modal={false}` inside a `PortalHost`. Without it the system modal still intercepts touches outside. Supply safe insets through the surrounding measured `SafeArea` or the host. Welt reports keyboard height but cannot restore the previous keyboard or move screen reader focus, and has no system Back handler.
+
 <!-- platforms:start -->
 ## Phone availability
 
@@ -87,7 +101,6 @@ Use `style` instead of `className` on phones.
 | `Pagination` | Phones have no place for it. | Use a Button for each direction. |
 | `Popover` | Not built for the phone yet. | Show a Card below the trigger. |
 | `Select` | Not built for the phone yet. | Use RadioGroup, or Segmented for up to five options. |
-| `Sheet` | Not built for the phone yet. | Use Modal from react-native with a Card at the bottom. |
 | `Splitter` | Phones have no place for it. | Place the two sections in a Stack. |
 | `Stepper` | Not built for the phone yet. | Use Progress and show the current step in a Heading. |
 | `Table` | Not built for the phone yet. | Use FlatList from react-native with one Row per item. |
