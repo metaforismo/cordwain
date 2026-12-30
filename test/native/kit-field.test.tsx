@@ -24,3 +24,15 @@ test("one-line note keeps its height",()=>{
  expect(styleOf(one(sample("Try again"),"alert")).lineHeight).toBe(styleOf(note).lineHeight);
 });
 test("required announced",()=>expect(host(render(h(kit.Field,{required:true,label:"Name",value:"",onChange(){}}))).props.accessibilityHint).toBe("Required"));
+for (const fontScale of [1, 2]) test("decorative warning at scale " + fontScale, () => {
+  updateNativeEnv({ fontScale });
+  const tree = sample("Try again");
+  const row = byType(tree, "View").find(node => node.children.some(child =>
+    typeof child !== "string" && child.props.role === "alert"))!;
+  expect(styleOf(row).columnGap).toBe(5);
+  const icon = row.children[0]!;
+  if (typeof icon === "string") throw new Error("Missing warning icon");
+  expect(icon.props["aria-hidden"]).toBe(true);
+  expect(styleOf(icon)).toMatchObject({ width: 16 * fontScale, height: 16 * fontScale });
+  expect(textOf(row)).toBe("Try again");
+});
