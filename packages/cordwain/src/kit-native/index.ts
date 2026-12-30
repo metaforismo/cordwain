@@ -50,3 +50,4 @@ export { Spinner, type SpinnerProps } from "./spinner";
 export { Skeleton, type SkeletonProps } from "./skeleton";
 export { Badge, type BadgeProps } from "./badge";
 export { Avatar, initials, type AvatarProps } from "./avatar";
+export { EmptyState, type EmptyStateProps } from "./empty-state";
