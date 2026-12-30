@@ -17,5 +17,7 @@
   {"name": "RadioGroup", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
   {"name": "RadioGroup", "prop": "name", "reason": "Native views do not submit HTML forms.", "instead": "Keep the value in app state."},
   {"name": "Slider", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
-  {"name": "Slider", "prop": "name", "reason": "Native views do not submit HTML forms.", "instead": "Keep the value in app state."}
+  {"name": "Slider", "prop": "name", "reason": "Native views do not submit HTML forms.", "instead": "Keep the value in app state."},
+  {"name": "RangeSlider", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
+  {"name": "RangeSlider", "prop": "name", "reason": "Native views do not submit HTML forms.", "instead": "Keep the value in app state."}
 ]

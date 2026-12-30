@@ -1,0 +1,38 @@
+import "./kit-setup";
+import { expect, test } from "bun:test";
+import { h, render, one, setup, styleOf, press, call, all, layout, byType, textOf } from "./kit-utils";
+import { updateNativeEnv } from "../../packages/cordwain/src/native";
+import { actionCases } from "./kit-action-cases";
+import { gesture } from "./kit-gesture";
+const kit = await import("../../packages/cordwain/src/kit-native");
+setup();
+const { RangeSlider } = kit;
+function sample(props = {}) {
+  const values: unknown[] = [], commits: unknown[] = [];
+  const tree = render(h(RangeSlider, { label: "Price", ends: ["Low","High"], value: [20,80], gap: 10, format: v => "€" + v, ...props, onChange: v => values.push(v), onCommit: v => commits.push(v) }));
+  layout(tree, tree.findAll(n => !!n.props.responder)[0]!, 128);
+  const drag = gesture(tree);
+  const thumbs = () => all(tree,"slider");
+  const adjust = (i: number, actionName: string) => tree.act(() => void call(thumbs()[i]!,"onAccessibilityAction",{ nativeEvent: { actionName } }));
+  return { tree, thumbs, values, commits, drag, adjust };
+}
+test("group label", () => expect(one(sample().tree,"group","Price")).toBeTruthy());
+test("two separate controls", () => expect(sample().thumbs().map(t => t.props.accessible)).toEqual([true,true]));
+test("first accessible value", () => expect(one(sample().tree,"slider","Price, low").props.accessibilityValue).toEqual({ min: 0, max: 70, now: 20, text: "€20" }));
+test("last accessible value", () => expect(one(sample().tree,"slider","Price, high").props.accessibilityValue).toEqual({ min: 30, max: 100, now: 80, text: "€80" }));
+test("targets", () => expect(sample().thumbs().map(t => [styleOf(t).width, styleOf(t).height])).toEqual([[44,44],[44,44]]));
+test("nearest", () => { const s=sample(); s.drag.start(85); expect(s.values).toEqual([[20,71]]); });
+test("tie towards upper", () => { const s=sample(); s.drag.start(64); s.drag.move(5); expect(s.values).toEqual([[20,55]]); });
+test("tie towards lower", () => { const s=sample(); s.drag.start(64); s.drag.move(-5); expect(s.values).toEqual([[45,80]]); });
+test("lower cannot cross", () => { const s=sample(); s.drag.start(34); s.drag.move(90); expect(s.values).toEqual([[70,80]]); });
+test("upper cannot cross", () => { const s=sample(); s.drag.start(94); s.drag.move(-90); expect(s.values).toEqual([[20,30]]); });
+test("commit once", () => { const s=sample(); s.drag.start(34); s.drag.move(20); s.drag.end(20); expect(s.commits).toEqual([[40,80]]); });
+test("increment", () => { const s=sample(); s.adjust(0,"increment"); expect(s.values).toEqual([[21,80]]); });
+test("decrement", () => { const s=sample(); s.adjust(1,"decrement"); expect(s.values).toEqual([[20,79]]); });
+test("disabled", () => { const s=sample({ disabled:true }); s.adjust(1,"increment"); expect(s.values).toEqual([]); });
+test("busy", () => { const s=sample({ busy:true }); s.adjust(0,"increment"); expect(s.values).toEqual([]); });
+test("theme", () => { const s=sample(); const ink = () => styleOf(byType(s.tree,"Text")[0]!).color; const before = ink(); s.tree.act(() => void updateNativeEnv({ scheme: "dark" })); expect(ink()).not.toBe(before); });
+test("rtl", () => { updateNativeEnv({rtl:true}); const s=sample(); s.drag.start(104); expect(s.values).toEqual([[10,80]]); });
+test("200 percent", () => { updateNativeEnv({fontScale:2}); expect(textOf(sample().tree.toJSON())).toBe("€20€80"); });
+test("reduced motion", () => { updateNativeEnv({reducedMotion:true}); const s=sample(); s.drag.start(44); expect(s.values).toEqual([[30,80]]); });
+test("unmount", () => { const s=sample(); s.drag.start(34); expect(() => s.tree.unmount()).not.toThrow(); });
