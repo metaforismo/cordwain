@@ -56,3 +56,5 @@ export { Card, type CardProps } from "./card";
 export { Kbd, type KbdProps } from "./kbd";
 export { Sheet, type SheetProps, Dialog, type DialogProps, AlertDialog, type AlertDialogProps, ActionSheet, type ActionSheetProps } from "./dialog";
 export * from "./absent";
+export { Menu, ContextMenu, Tooltip, HoverCard, Popover, type MenuProps, type ContextMenuProps, type TooltipProps, type HoverCardProps, type PopoverProps } from "./menu";
+export type { MenuItem, MenuAction } from "../logic/menu";

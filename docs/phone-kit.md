@@ -78,6 +78,14 @@ Use `AlertDialog` for a question. Give it a description, a verb in `confirm` and
 
 Pass `open`, `onClose`, `title` and an `items` array of actions with a label and an `onSelect` callback. The separate `cancel` action and a downward swipe dismiss the sheet.
 
+## Menu and ContextMenu
+
+Render the `Menu` trigger with the supplied props, including its ref. Give `items` a label and an `onSelect`, optional icon, hint, checked state, radio, danger or disabled flag. Nested items open a page with Back. Use `type="heading"` or `type="separator"` for groups. Shortcuts stay hidden. `ContextMenu` takes the same items, a label, optional preview and a child function for the long press target. On React Native slide onto a row and let go to choose. Welt uses local layout coordinates and a second tap.
+
+## Popover, HoverCard and Tooltip
+
+`Popover` takes a label, trigger and content. Its child function receives a close callback. Below 640 points it opens a sheet unless you set `narrow="window"`. `HoverCard` opens after a hold or pointer delay. Give `Tooltip` a text hint and a child function. A hold shows the hint until 1.5 seconds after release on React Native. Welt lacks release events here, so tap outside to dismiss.
+
 <!-- platforms:start -->
 ## Phone availability
 
@@ -93,21 +101,17 @@ Use `style` instead of `className` on phones.
 | `ColorField` | Not built for the phone yet. | Use a TextField for the colour code. |
 | `Combobox` | Not built for the phone yet. | Use SearchField above a RadioGroup. |
 | `CommandPalette` | Not built for the phone yet. | Use a SearchField above a list of buttons. |
-| `ContextMenu` | Not built for the phone yet. | Put the actions in a ButtonGroup. |
 | `DataTable` | Not built for the phone yet. | Use FlatList from react-native with one Card per item. |
 | `DateField` | Not built for the phone yet. | Use TextField and give the date format in hint. |
 | `DatePicker` | Not built for the phone yet. | Use TextField and give the date format in hint. |
 | `DateRangePicker` | Not built for the phone yet. | Use two TextField controls for the start and end dates. |
 | `DropZone` | Phones have no files to drop. | Use a Button to open the app's file picker. |
-| `HoverCard` | Phones have no hover. | Put the details in a Card below the item. |
 | `Image` | Not built for the phone yet. | Use the image view from react-native. |
 | `List` | Not built for the phone yet. | Use FlatList from react-native. |
 | `Markdown` | Not built for the phone yet. | Write the content with Heading and Text. |
-| `Menu` | Not built for the phone yet. | Use a ButtonGroup for the available actions. |
 | `Menubar` | Phones have no place for it. | Use Toolbar for the main actions. |
 | `NavigationMenu` | Phones have no place for it. | Use Link for each destination. |
 | `Pagination` | Phones have no place for it. | Use a Button for each direction. |
-| `Popover` | Not built for the phone yet. | Show a Card below the trigger. |
 | `Select` | Not built for the phone yet. | Use RadioGroup, or Segmented for up to five options. |
 | `Splitter` | Phones have no place for it. | Place the two sections in a Stack. |
 | `Stepper` | Not built for the phone yet. | Use Progress and show the current step in a Heading. |
@@ -116,7 +120,6 @@ Use `style` instead of `className` on phones.
 | `TagField` | Not built for the phone yet. | Use TextField and show each tag in a Badge. |
 | `TimeField` | Not built for the phone yet. | Use TextField with a time format hint. |
 | `Toaster` | Not built for the phone yet. | Show a Text message with role set to status. |
-| `Tooltip` | Phones have no hover. | Use label, or write the hint below. |
 | `Tree` | Not built for the phone yet. | Use nested Stack views with a Button to expand each branch. |
 | `VirtualList` | Not built for the phone yet. | Use FlatList from react-native. |
 | `Area.name` | Native views do not submit HTML forms. | Keep the value in app state. |

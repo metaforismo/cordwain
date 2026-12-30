@@ -19,21 +19,17 @@ const messages: Record<string, string> = {
   ColorField: "Not built for the phone yet. Use a TextField for the colour code.",
   Combobox: "Not built for the phone yet. Use SearchField above a RadioGroup.",
   CommandPalette: "Not built for the phone yet. Use a SearchField above a list of buttons.",
-  ContextMenu: "Not built for the phone yet. Put the actions in a ButtonGroup.",
   DataTable: "Not built for the phone yet. Use FlatList from react-native with one Card per item.",
   DateField: "Not built for the phone yet. Use TextField and give the date format in hint.",
   DatePicker: "Not built for the phone yet. Use TextField and give the date format in hint.",
   DateRangePicker: "Not built for the phone yet. Use two TextField controls for the start and end dates.",
   DropZone: "Phones have no files to drop. Use a Button to open the app's file picker.",
-  HoverCard: "Phones have no hover. Put the details in a Card below the item.",
   Image: "Not built for the phone yet. Use the image view from react-native.",
   List: "Not built for the phone yet. Use FlatList from react-native.",
   Markdown: "Not built for the phone yet. Write the content with Heading and Text.",
-  Menu: "Not built for the phone yet. Use a ButtonGroup for the available actions.",
   Menubar: "Phones have no place for it. Use Toolbar for the main actions.",
   NavigationMenu: "Phones have no place for it. Use Link for each destination.",
   Pagination: "Phones have no place for it. Use a Button for each direction.",
-  Popover: "Not built for the phone yet. Show a Card below the trigger.",
   Select: "Not built for the phone yet. Use RadioGroup, or Segmented for up to five options.",
   Splitter: "Phones have no place for it. Place the two sections in a Stack.",
   Stepper: "Not built for the phone yet. Use Progress and show the current step in a Heading.",
@@ -42,7 +38,6 @@ const messages: Record<string, string> = {
   TagField: "Not built for the phone yet. Use TextField and show each tag in a Badge.",
   TimeField: "Not built for the phone yet. Use TextField with a time format hint.",
   Toaster: "Not built for the phone yet. Show a Text message with role set to status.",
-  Tooltip: "Phones have no hover. Use label, or write the hint below.",
   Tree: "Not built for the phone yet. Use nested Stack views with a Button to expand each branch.",
   VirtualList: "Not built for the phone yet. Use FlatList from react-native.",
 };
@@ -55,21 +50,17 @@ export const Collapsible = /*#__PURE__*/ absent("Collapsible");
 export const ColorField = /*#__PURE__*/ absent("ColorField");
 export const Combobox = /*#__PURE__*/ absent("Combobox");
 export const CommandPalette = /*#__PURE__*/ absent("CommandPalette");
-export const ContextMenu = /*#__PURE__*/ absent("ContextMenu");
 export const DataTable = /*#__PURE__*/ absent("DataTable");
 export const DateField = /*#__PURE__*/ absent("DateField");
 export const DatePicker = /*#__PURE__*/ absent("DatePicker");
 export const DateRangePicker = /*#__PURE__*/ absent("DateRangePicker");
 export const DropZone = /*#__PURE__*/ absent("DropZone");
-export const HoverCard = /*#__PURE__*/ absent("HoverCard");
 export const Image = /*#__PURE__*/ absent("Image");
 export const List = /*#__PURE__*/ absent("List");
 export const Markdown = /*#__PURE__*/ absent("Markdown");
-export const Menu = /*#__PURE__*/ absent("Menu");
 export const Menubar = /*#__PURE__*/ absent("Menubar");
 export const NavigationMenu = /*#__PURE__*/ absent("NavigationMenu");
 export const Pagination = /*#__PURE__*/ absent("Pagination");
-export const Popover = /*#__PURE__*/ absent("Popover");
 export const Select = /*#__PURE__*/ absent("Select");
 export const Splitter = /*#__PURE__*/ absent("Splitter");
 export const Stepper = /*#__PURE__*/ absent("Stepper");
@@ -78,6 +69,5 @@ export const Tabs = /*#__PURE__*/ absent("Tabs");
 export const TagField = /*#__PURE__*/ absent("TagField");
 export const TimeField = /*#__PURE__*/ absent("TimeField");
 export const Toaster = /*#__PURE__*/ absent("Toaster");
-export const Tooltip = /*#__PURE__*/ absent("Tooltip");
 export const Tree = /*#__PURE__*/ absent("Tree");
 export const VirtualList = /*#__PURE__*/ absent("VirtualList");

@@ -87,3 +87,20 @@ for (const hosted of [false, true]) {
     tree.unmount();
   }
 }
+
+const { Menu, ContextMenu, Popover, Tooltip, HoverCard } = await import("../../packages/cordwain/src/kit-native/menu");
+const { Button } = await import("../../packages/cordwain/src/kit-native/button");
+const trigger = (props: object) => h(Button, props, "Open");
+for (const hosted of [false, true]) {
+  for (const child of [h(Menu, { trigger, items: [] }), h(ContextMenu, { children: trigger, label: "Trip", items: [] }),
+    h(Popover, { trigger, label: "Trip", children: "Details" }), h(Tooltip, { children: trigger, text: "Help" }),
+    h(HoverCard, { trigger, children: "Details" })]) {
+    const tree = renderRN(hosted ? h(PortalHost, { children: child }) : child);
+    const button = tree.findAll(n => n.type === "Pressable")[0]!;
+    const show = button.props.onLongPress ?? button.props.onPress;
+    if (typeof show !== "function") throw new Error("Missing trigger");
+    tree.act(() => show());
+    assert.ok(tree.findAll(n => n.type === "Scroll").length);
+    tree.unmount();
+  }
+}
