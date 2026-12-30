@@ -52,7 +52,7 @@ export function Input({ value, onChange, disabled, busy, readOnly, type = "text"
         else if (inputs.get(rest.id) === own.current) inputs.delete(rest.id);
       }
       own.current = node;
-      if (field) field.input.current = node;
+      if (field) field.input.current = off ? null : node;
       if (group) group.input.current = node;
       if (typeof ref === "function") ref(node);
       else if (ref) ref.current = node;
@@ -60,7 +60,7 @@ export function Input({ value, onChange, disabled, busy, readOnly, type = "text"
     id={rest.id ?? field?.id} value={value} editable={editable} readOnly={readOnly}
     secureTextEntry={type === "password" || rest.secureTextEntry}
     accessibilityLabel={rest["aria-label"] ?? rest.accessibilityLabel ?? field?.label ?? label}
-    accessibilityHint={field?.hint ?? rest.accessibilityHint}
+    accessibilityHint={[field?.hint ?? rest.accessibilityHint, (required ?? field?.required) && "Required"].filter(Boolean).join(". ") || undefined}
     accessibilityState={{ ...rest.accessibilityState, disabled: off, busy }}
     placeholderTextColor={rest.placeholderTextColor ?? colorOf(env, placeholder)}
     onChangeText={next => { if (editable) onChange(next); }}

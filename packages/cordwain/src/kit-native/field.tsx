@@ -1,0 +1,53 @@
+import { useContext, useId, useRef, type ReactNode } from "react";
+import { Text, View } from "#platform";
+import { baseStyle } from "../style";
+import { paint, useKit } from "./kit";
+import { Area, type AreaProps } from "./area";
+import { Input, type InputProps } from "./input";
+import { Label } from "./label";
+import { FieldContext } from "./input-context";
+import type { HostHandle, StyleInput } from "./host";
+
+export interface FieldBase {
+  readonly label: string;
+  readonly hideLabel?: boolean | undefined;
+  readonly hint?: string | undefined;
+  readonly error?: string | null | undefined;
+  readonly optional?: boolean | undefined;
+  readonly aside?: ReactNode;
+  readonly style?: StyleInput;
+}
+export type FieldProps = FieldBase & { required?: boolean | undefined } & (
+  { children: ReactNode; multiline?: undefined } |
+  ({ children?: undefined; multiline?: false } & InputProps) |
+  ({ children?: undefined; multiline: true } & AreaProps)
+);
+
+const stack = baseStyle({ gap: 5, minW: 0 });
+const row = baseStyle({ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: 8 });
+const caption = baseStyle({ text: "caption", color: "ink-tertiary" });
+const danger = baseStyle({ color: "danger" });
+const tail = baseStyle({ ms: "auto" });
+
+export function useField() { return useContext(FieldContext); }
+
+export function Field({ label, hideLabel, hint, error, optional, aside, style, ...rest }: FieldProps) {
+  const env = useKit();
+  const auto = useId();
+  const id = "id" in rest && rest.id || auto;
+  const frame = useRef<HostHandle | null>(null);
+  const input = useRef<HostHandle | null>(null);
+  const note = error || hint;
+  const state = { input, frame, id, label, hint: note, required: !!rest.required, invalid: !!error };
+  const control = "value" in rest ? rest.multiline ? <Area {...rest} /> : <Input {...rest} /> : rest.children;
+  return <View ref={frame} collapsable={false} style={[paint(env, 0, stack), style]}>
+    {!hideLabel && <View style={paint(env, 0, row)}>
+      <Label onPress={() => input.current?.focus?.()}>{label}</Label>
+      {optional && <Text style={paint(env, 0, caption)}>Optional</Text>}
+      {aside != null && <Text style={paint(env, 0, caption, tail)}>{aside}</Text>}
+    </View>}
+    <FieldContext.Provider value={state}>{control}</FieldContext.Provider>
+    {!!note && <Text role={error ? "alert" : undefined} aria-live={error ? "polite" : undefined}
+      style={paint(env, 0, caption, !!error && danger)}>{note}</Text>}
+  </View>;
+}
