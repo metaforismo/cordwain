@@ -6,5 +6,7 @@
   {"name": "ButtonGroup", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
   {"name": "Toggle", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
   {"name": "ToggleGroup", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
-  {"name": "Segmented", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."}
+  {"name": "Segmented", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
+  {"name": "Link", "prop": "rel", "reason": "The phone opens a URL without a browser opener.", "instead": "Use external."},
+  {"name": "Link", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."}
 ]
