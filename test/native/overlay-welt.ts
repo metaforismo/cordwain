@@ -137,3 +137,14 @@ for (const hosted of [false, true]) {
   tree.act(() => closeToast());
   tree.unmount();
 }
+
+import { checkFit } from "./dialog-fit";
+function verifyFit(alert: boolean) {
+  const props = { open: true, title: "Title", onClose() {} };
+  const element = alert ? h(AlertDialog, { ...props, description: "Body", confirm: "Save", onConfirm() {} })
+    : h(Dialog, { ...props, footer: "Save", narrow: "window" }, "Body");
+  const tree = renderRN(element);
+  checkFit(tree, true, alert);
+  tree.unmount();
+}
+for (const alert of [false, true]) verifyFit(alert);

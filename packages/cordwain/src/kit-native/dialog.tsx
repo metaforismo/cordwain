@@ -235,7 +235,7 @@ function Panel({ search, groups, dialog = false, narrow, dismissable = true, ale
       ? <Text align="center" tone="secondary">{description}</Text> : description}
   </View> : <View onLayout={e => sizeHeader(e.nativeEvent.layout.height)}>
     {below && !windowed && <View style={paint(env, 0, grip)} />}
-    <View style={paint(env, 0, line, head)}>
+    <View style={[paint(env, 0, line, head), windowed && { paddingTop: 20, alignItems: "flex-start" }]}>
       <Heading ref={safeFocus ? undefined : layer.title} style={paint(env, 0, grows)}>{title}</Heading>
       {dismissable && !action && <IconButton label="Close" onClick={layer.close}><CrossIcon /></IconButton>}
     </View>

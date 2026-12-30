@@ -34,3 +34,12 @@ test("action sheet uses full height rows for commands and cancellation", () => {
   const tree = render(h(ActionSheet, { title: "Changes", open: true, onClose() {}, items: [{ label: "Save" }] }));
   for (const name of ["Save", "Cancel"]) expect(styleOf(one(tree, "button", name)).minHeight).toBe(56);
 });
+
+import { checkFit } from "./dialog-fit";
+function verifyFit(alert: boolean) {
+  const props = { open: true, title: "Title", onClose() {} };
+  const element = alert ? h(AlertDialog, { ...props, description: "Body", confirm: "Save", onConfirm() {} })
+    : h(Dialog, { ...props, footer: "Save", narrow: "window" }, "Body");
+  checkFit(render(element), false, alert);
+}
+for (const alert of [false, true]) test("exact dialog content and title inset " + alert, () => verifyFit(alert));
