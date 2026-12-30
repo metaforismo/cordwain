@@ -20,18 +20,30 @@ console.log("ok    all size budgets within SPEC limits");
 
 // Bundle the published entry so the platform adapter and all reachable runtime code count.
 const { build } = await import("esbuild");
-const phone = await build({
-  stdin: { contents: 'export { Button } from "cordwain";', resolveDir: here("../") },
-  conditions: ["react-native"],
-  tsconfigRaw: { compilerOptions: {} },
-  bundle: true,
-  format: "esm",
-  minify: true,
-  external: ["react", "react-native", "react-native-safe-area-context"],
-  write: false,
-});
-const button = phone.outputFiles[0].contents;
-const compressed = gzipSync(button, { level: 9 });
-console.log(`phone Button: ${button.length} bytes raw, ${compressed.length} bytes gzip`);
-// The measured baseline is above the 6 KiB goal. Allow two percent until the runtime is smaller.
-assert.ok(compressed.length <= Math.floor(15414 * 1.02), "phone Button grew more than 2% over 15414 bytes gzip");
+async function measure(name) {
+  const entry = name === "all" ? "*" : "{ " + name + " }";
+  const phone = await build({
+    stdin: { contents: `export ${entry} from "cordwain";`, resolveDir: here("../") },
+    conditions: ["react-native"],
+    tsconfigRaw: { compilerOptions: {} },
+    bundle: true,
+    format: "esm",
+    minify: true,
+    external: ["react", "react-native", "react-native-safe-area-context"],
+    write: false,
+  });
+  const file = phone.outputFiles[0];
+  const gzip = gzipSync(file.contents, { level: 9 }).length;
+  console.log(`phone ${name}: ${file.contents.length} bytes raw, ${gzip} bytes gzip`);
+  return { gzip, text: file.text };
+}
+
+const button = await measure("Button");
+const controls = { Slider: "minHeight:160", Switch: "height:31,width:51", Toolbar: "borderRadius:15," };
+for (const [name, marker] of Object.entries(controls)) {
+  const control = await measure(name);
+  assert.ok(control.text.includes(marker), `Update the ${name} table marker`);
+  assert.ok(!button.text.includes(marker), `Button includes the ${name} table`);
+}
+await measure("all");
+assert.ok(button.gzip <= Math.floor(11105 * 1.02), "phone Button grew more than 2% over 11105 bytes gzip");
