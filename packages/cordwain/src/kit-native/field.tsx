@@ -6,7 +6,7 @@ import { colorOf, paint, useKit } from "./kit";
 import { Area, type AreaProps } from "./area";
 import { Input, type InputProps } from "./input";
 import { Label } from "./label";
-import { FieldContext } from "./input-context";
+import { FieldContext, KeyboardContext } from "./input-context";
 import type { HostHandle, StyleInput } from "./host";
 
 export interface FieldBase {
@@ -35,6 +35,7 @@ export function useField() { return useContext(FieldContext); }
 
 export function Field({ label, hideLabel, hint, error, optional, aside, style, ...rest }: FieldProps) {
   const env = useKit();
+  const reveal = useContext(KeyboardContext);
   const auto = useId();
   const id = "id" in rest && rest.id || auto;
   const frame = useRef<HostHandle | null>(null);
@@ -42,7 +43,7 @@ export function Field({ label, hideLabel, hint, error, optional, aside, style, .
   const note = error || hint;
   const state = { input, frame, id, label, hint: note, required: !!rest.required, invalid: !!error };
   const control = "value" in rest ? rest.multiline ? <Area {...rest} /> : <Input {...rest} /> : rest.children;
-  return <View ref={frame} collapsable={false} style={[paint(env, 0, stack), style]}>
+  return <View ref={frame} collapsable={false} onLayout={() => reveal?.(frame.current, true)} style={[paint(env, 0, stack), style]}>
     {!hideLabel && <View style={paint(env, 0, row)}>
       <Label onPress={() => input.current?.focus?.()}>{label}</Label>
       {optional && <Text style={paint(env, 0, caption)}>Optional</Text>}

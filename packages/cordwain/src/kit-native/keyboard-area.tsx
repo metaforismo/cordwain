@@ -14,7 +14,13 @@ export function KeyboardArea({ scroll = true, children, ref, style, ...rest }: K
   const keyboard = useKeyboardHeight();
   const host = useRef<HostHandle | null>(null);
   const offset = useRef(0);
-  const [target, reveal] = useState<HostHandle | null>(null);
+  const [measurement, request] = useState<{ target: HostHandle } | null>(null);
+  const reveal = useCallback((target: HostHandle | null, layout = false) => {
+    request(previous => {
+      if (layout && previous?.target !== target) return previous;
+      return target ? { target } : null;
+    });
+  }, []);
   const [lift, move] = useState(0);
   const connect = useCallback((node: HostHandle | null) => {
     host.current = node;
@@ -23,6 +29,7 @@ export function KeyboardArea({ scroll = true, children, ref, style, ...rest }: K
   }, [ref]);
 
   useLayoutEffect(() => {
+    const target = measurement?.target;
     if (!keyboard || !target) { move(0); return; }
     let current = true;
     target.measureInWindow?.((_, y, __, size) => {
@@ -32,7 +39,7 @@ export function KeyboardArea({ scroll = true, children, ref, style, ...rest }: K
       else if (delta > 0) host.current?.scrollTo?.({ y: offset.current + delta, animated: !reducedMotion });
     });
     return () => { current = false; };
-  }, [target, keyboard, height, scroll, reducedMotion]);
+  }, [measurement, keyboard, height, scroll, reducedMotion]);
 
   const content = <KeyboardContext.Provider value={reveal}>{children}</KeyboardContext.Provider>;
   return scroll ? <ScrollView {...rest} ref={connect} style={style} keyboardShouldPersistTaps="handled"
