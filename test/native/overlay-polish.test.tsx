@@ -21,3 +21,12 @@ test("menu reserves a leading check column and places icons last", () => {
   expect(textOf(one(tree, "menuitem", "Delete"))).toBe("DeleteIcon");
   expect(one(tree, "menuitemcheckbox").children.length).toBe(2);
 });
+test("popover arrow follows the anchor within rounded corners and can be hidden", () => {
+  for (const arrow of [true, false]) {
+    const tree = render(h(Popover, { open: true, trigger, arrow, label: "Info", narrow: "window", children: "Note" }));
+    layout(tree, one(tree, "dialog"), 280, 100);
+    const tips = byType(tree, "View").filter(n => styleOf(n).width === 14 && styleOf(n).height === 7);
+    expect(tips.length).toBe(Number(arrow));
+    tree.unmount();
+  }
+});

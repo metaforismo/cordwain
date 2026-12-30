@@ -31,6 +31,8 @@ type Trigger = (props: PressableProps) => ReactNode;
 interface AnchorProps {
   /** Render a control with the supplied ref and handlers. */
   readonly trigger: Trigger;
+  /** Draw a pointer on floating hints and cards. */
+  readonly arrow?: boolean;
   /** Preferred edge, alignment and gap. */
   readonly placement?: Placement;
   /** Controlled visibility. */
@@ -64,7 +66,7 @@ function useAnchor(props: AnchorProps, hold = false) {
     ...(hold ? { onLongPress: show, delayLongPress: 350, accessibilityActions: [{ name: "activate", label: "Show details" }],
       onAccessibilityAction: show } : { onClick: () => change(!open) }),
   };
-  return { env, open, box, ref, trigger, show, close: () => change(false), placement: props.placement };
+  return { env, open, box, ref, trigger, show, close: () => change(false), placement: props.placement, arrow: props.arrow };
 }
 
 type Anchor = ReturnType<typeof useAnchor>;
@@ -79,7 +81,8 @@ function Floating({ anchor, children, role, label, style, target }: {
   useLayoutEffect(() => { if (!layer.mounted) resize(0); }, [layer.mounted]);
   const view = { left: safe.left, top: safe.top, width: env.width - safe.left - safe.right,
     height: env.height - safe.top - Math.max(safe.bottom, keyboard) };
-  const rect = menuPlace(box ?? view, { width: role === "tooltip" ? 220 : 280, height }, view, target && box ? { side: box.top - view.top > view.top + view.height - box.top - box.height ? "top" : "bottom" } : placement ?? {}, env.rtl);
+  const tip = role === "menu" || anchor.arrow === false ? 0 : role === "tooltip" ? 5 : 7;
+  const rect = menuPlace(box ?? view, { width: role === "tooltip" ? 220 : 280, height }, view, target && box ? { side: box.top - view.top > view.top + view.height - box.top - box.height ? "top" : "bottom" } : { ...placement, gap: (placement?.gap ?? 6) + tip }, env.rtl);
   const { top, left, width, maxHeight, transformOrigin } = rect;
   const ready = !!box && height > 0;
   const value = layer.progress.animated;
@@ -95,11 +98,32 @@ function Floating({ anchor, children, role, label, style, target }: {
     <Surface role={role} accessibilityLabel={label} aria-hidden={!ready} pointerEvents={ready ? "auto" : "none"}
     onLayout={e => resize(e.nativeEvent.layout.height)}
     style={[paint(env, 0, panel), style, { top, left, width, maxHeight, opacity: ready ? 1 : 0 }, zoom]}>
+    {!!tip && box && ready && <Pointer size={tip} anchor={box} rect={rect} height={height} />}
     <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }}>{children}</ScrollView>
   </Surface></>, target ? paint(env, 0, shade) : undefined);
 }
 
-export interface MenuProps extends AnchorProps {
+function Pointer({ size, anchor, rect, height }: {
+  size: number; anchor: Box; rect: ReturnType<typeof menuPlace>; height: number;
+}) {
+  const face = paint(useKit(), 0, panel);
+  const vertical = rect.side === "top" || rect.side === "bottom";
+  const length = vertical ? rect.width : height;
+  const radius = Number(face.borderRadius ?? 0);
+  if (length < 2 * (radius + size)) return null;
+  const center = vertical ? anchor.left + anchor.width / 2 - rect.left : anchor.top + anchor.height / 2 - rect.top;
+  const start = Math.max(radius, Math.min(center - size, length - radius - 2 * size));
+  const edge = { top: "bottom", bottom: "top", left: "right", right: "left" }[rect.side];
+  const side = size * Math.SQRT2;
+  const offset = size - side / 2;
+  return <View pointerEvents="none" style={{ position: "absolute", overflow: "hidden", [edge]: -size,
+    ...(vertical ? { width: size * 2, height: size, left: start } : { height: size * 2, width: size, top: start }) }}>
+    <View style={[face, { width: side, height: side, paddingVertical: 0, borderRadius: 0,
+      [vertical ? "left" : "top"]: offset, [edge]: offset, transform: [{ rotate: "45deg" }] }]} />
+  </View>;
+}
+
+export interface MenuProps extends Omit<AnchorProps, "arrow"> {
   /** Commands, headings and separators. */
   readonly items: readonly MenuItem[];
 }
@@ -217,13 +241,13 @@ export interface PopoverProps extends AnchorProps {
   /** Native surface overrides. */
   readonly style?: StyleInput;
 }
-export interface HoverCardProps extends Pick<PopoverProps, "trigger" | "placement" | "style"> {
+export interface HoverCardProps extends Pick<PopoverProps, "trigger" | "placement" | "style" | "arrow"> {
   /** Content shown after a hold or hover. */
   readonly children: ReactNode;
   /** Pointer delay in milliseconds. */
   readonly delay?: number;
 }
-export interface TooltipProps extends Pick<AnchorProps, "placement"> {
+export interface TooltipProps extends Pick<AnchorProps, "placement" | "arrow"> {
   /** Hint shown while held. */
   readonly text: ReactNode;
   /** Shortcut read with the hint. */
