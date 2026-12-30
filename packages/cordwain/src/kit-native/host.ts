@@ -24,11 +24,13 @@ export interface ModalHostProps extends HostProps {
 }
 
 export interface FingerEvent { readonly nativeEvent: { readonly pageX: number; readonly pageY: number } }
-export interface HostProps {
+export interface OverlayEvents {
   readonly onAccessibilityEscape?: () => void;
   readonly onTouchStart?: (event: FingerEvent) => void;
   readonly onTouchMove?: (event: FingerEvent) => void;
   readonly onTouchCancel?: () => void;
+}
+export interface HostProps {
   readonly ref?: Ref<HostHandle> | undefined;
   readonly children?: ReactNode;
   readonly style?: StyleInput;

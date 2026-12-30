@@ -1,7 +1,7 @@
 import { createElement as h, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AccessibilityInfo, Animated, focusedField, Keyboard, listenBack, Modal, needsPortalRoot, Pressable, View } from "#platform";
 import { InterruptibleMotionValue } from "../native";
-import type { FingerEvent, HostHandle } from "./host";
+import type { FingerEvent, HostHandle, OverlayEvents } from "./host";
 import { paint, useKit } from "./kit";
 import { fill } from "./look";
 import { QUICK } from "./motion";
@@ -95,14 +95,16 @@ export function useOverlay({ open, onClose, modal = true, dismissable = true, tr
   function draw(children: ReactNode, backdrop?: object): ReactNode {
     if (!mounted) return null;
     const cover = paint(env, 0, fill);
-    const outside = h(Pressable, {
-      style: [cover, backdrop], accessible: false,
+    const touches: OverlayEvents = {
       onTouchStart(e: FingerEvent) { finger.current = e.nativeEvent; },
       onTouchMove({ nativeEvent: at }: FingerEvent) {
         const start = finger.current;
         if (start && Math.hypot(at.pageX - start.pageX, at.pageY - start.pageY) > 8) finger.current = null;
       },
       onTouchCancel() { finger.current = null; },
+    };
+    const outside = h(Pressable, {
+      ...touches, style: [cover, backdrop], accessible: false,
       onPress() {
         if (dismissable && (finger.current || needsPortalRoot)) close();
         finger.current = null;
