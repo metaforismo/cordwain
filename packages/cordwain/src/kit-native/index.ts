@@ -45,3 +45,4 @@ export { KeyboardArea, type KeyboardAreaProps } from "./keyboard-area";
 export { Form, useForm, type FormProps } from "./form";
 export { errorsOf, type Schema, type Errors, type FormOptions } from "../logic/form";
 export { Progress, type ProgressProps } from "./progress";
+export { Meter, type MeterProps } from "./meter";
