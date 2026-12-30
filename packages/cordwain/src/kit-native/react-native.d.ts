@@ -1,17 +1,18 @@
 // The part of React Native the kit uses, so that Cordwain builds without it installed. Apps bring their own types.
 // `tsconfig.json` points "react-native" here.
 import type { ComponentType } from "react";
-import type { HostProps, ImageHostProps, InputHostProps, PressableHostProps, ScrollHostProps, SwitchHostProps, TextHostProps } from "./host";
+import type { HostHandle, ModalHostProps, HostProps, ImageHostProps, InputHostProps, PressableHostProps, ScrollHostProps, SwitchHostProps, TextHostProps } from "./host";
 
 export const View: ComponentType<HostProps>;
 export const Text: ComponentType<TextHostProps>;
 export const Pressable: ComponentType<PressableHostProps>;
-export const TextInput: ComponentType<InputHostProps>;
+export const TextInput: ComponentType<InputHostProps> & { State: { currentlyFocusedInput(): HostHandle | null } };
+export const BackHandler: { addEventListener(event: "hardwareBackPress", fn: () => boolean): { remove(): void } };
 export const ScrollView: ComponentType<ScrollHostProps>;
 export const Image: ComponentType<ImageHostProps>;
 export const Switch: ComponentType<SwitchHostProps>;
 export const ActivityIndicator: ComponentType<HostProps & { readonly color?: string; readonly size?: "small" | "large" | number }>;
-export const Modal: ComponentType<HostProps & { readonly visible?: boolean; readonly transparent?: boolean; readonly onRequestClose?: () => void }>;
+export const Modal: ComponentType<ModalHostProps>;
 export const SafeAreaView: ComponentType<HostProps>;
 
 interface AnimatedValue {
@@ -28,7 +29,7 @@ export const Animated: {
   loop(animation: Animation): Animation;
   sequence(animations: readonly Animation[]): Animation;
 };
-interface Gesture { readonly dx: number; readonly dy: number; readonly vx: number; readonly vy: number }
+interface Gesture { readonly numberActiveTouches: number; readonly dx: number; readonly dy: number; readonly vx: number; readonly vy: number }
 interface Touch { readonly nativeEvent: { readonly locationX: number; readonly locationY: number } }
 export const PanResponder: {
   create(handlers: Readonly<Record<string, (event: Touch, gesture: Gesture) => unknown>>): { readonly panHandlers: object };
@@ -53,3 +54,7 @@ export const Dimensions: {
   addEventListener(event: "change", done: (e: { readonly window: { readonly width: number; readonly height: number; readonly fontScale?: number } }) => void): { remove(): void };
 };
 export const PixelRatio: { getFontScale(): number };
+export const AppState: {
+  readonly currentState: string | null;
+  addEventListener(event: "change", listener: (state: string) => void): { remove(): void };
+};

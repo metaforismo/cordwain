@@ -119,6 +119,13 @@ pub fn write_atom_json(out: &mut String, a: &Atom) {
     out.push('}');
 }
 
+fn write_position(out: &mut String, name: &str, span: &crate::ir::SpanLoc) {
+    out.push_str("{\"name\":");
+    write_str(out, name);
+    let _ = write!(out, ",\"start\":{},\"end\":{},\"line\":{},\"column\":{}",
+        span.start, span.end, span.line, span.column);
+}
+
 pub fn compilation_to_json(file: &str, target: &str, res: &Compilation, emit_ir: bool) -> String {
     let cap = 512
         + res.atoms.len() * 140
@@ -186,6 +193,27 @@ pub fn compilation_to_json(file: &str, target: &str, res: &Compilation, emit_ir:
         out.push(']');
     }
     out.push('}');
+    if matches!(target, "native" | "ios" | "android" | "host") {
+        for (key, records) in [("componentImports", &res.component_imports), ("jsxUses", &res.jsx_uses)] {
+            let _ = write!(out, ",\"{key}\":[");
+            for (i, record) in records.iter().enumerate() {
+                if i > 0 { out.push(','); }
+                write_position(&mut out, &record.name, &record.span);
+                let _ = write!(out, ",\"binding\":{}", record.binding);
+                if !record.attributes.is_empty() {
+                    out.push_str(",\"attributes\":[");
+                    for (j, (name, span)) in record.attributes.iter().enumerate() {
+                        if j > 0 { out.push(','); }
+                        write_position(&mut out, name, span);
+                        out.push('}');
+                    }
+                    out.push(']');
+                }
+                out.push('}');
+            }
+            out.push(']');
+        }
+    }
     if emit_ir {
         let _ = write!(out, ",\"ir\":{{\"irVersion\":{IR_VERSION},\"file\":");
         write_str(&mut out, file);

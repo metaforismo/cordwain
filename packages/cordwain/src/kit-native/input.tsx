@@ -1,11 +1,11 @@
 import { memo } from "react";
 import { FormContext } from "./form-context";
-import { useContext, useRef, useState } from "react";
+import { useContext, useLayoutEffect, useRef, useState } from "react";
 import { TextInput } from "#platform";
 import { baseStyle } from "../style";
 import { colorOf, paint, useKit } from "./kit";
 import type { HostHandle, InputHostProps } from "./host";
-import { FieldContext, GroupContext, KeyboardContext, inputs, useLabel } from "./input-context";
+import { FieldContext, GroupContext, PanelFields, KeyboardContext, inputs, useLabel } from "./input-context";
 import { keyboard, type InputType } from "./keyboard";
 
 export interface InputProps extends Omit<InputHostProps, "children" | "value" | "onChangeText" | "keyboardType" | "returnKeyType" | "textContentType"> {
@@ -40,6 +40,12 @@ export const Input = /* @__PURE__ */ memo(function Input({ value, onChange, disa
   const field = useContext(FieldContext);
   const group = useContext(GroupContext);
   const reveal = useContext(KeyboardContext);
+  const register = useContext(PanelFields);
+  useLayoutEffect(() => {
+    if (!register) return;
+    register(1);
+    return () => register(-1);
+  }, [register]);
   const book = useContext(FormContext);
   const automatic = book && field?.name && !rest.multiline && !enterKeyHint && !rest.onSubmitEditing;
   const enter = automatic ? field.next ? "next" : "done" : enterKeyHint;

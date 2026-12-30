@@ -1,12 +1,16 @@
 /** The only file of the phone kit that knows where its views come from. This is React Native's; Welt's is `platform-welt.tsx`. */
 import { createElement, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  AccessibilityInfo, ActivityIndicator, Animated, Appearance, Dimensions, I18nManager, Image, Keyboard, Linking, Modal, PanResponder, PixelRatio,
+  AccessibilityInfo, ActivityIndicator, Animated, Appearance, AppState, BackHandler, Dimensions, I18nManager, Image, Keyboard, Linking, Modal, PanResponder, PixelRatio,
   Platform, Pressable, SafeAreaView, ScrollView, Switch, Text, TextInput, View,
 } from "react-native";
 import type { DragHandlers, Host, HostProps, Insets, LoopProps, MovingProps } from "./host";
 
 export { AccessibilityInfo, ActivityIndicator, Animated, Appearance, Dimensions, I18nManager, Image, Keyboard, Linking, Modal, PixelRatio, Platform, Pressable, SafeAreaView, ScrollView, Switch, Text, TextInput, View };
+
+export const needsPortalRoot = false;
+export const focusedField = () => TextInput.State.currentlyFocusedInput();
+export const listenBack = (close: () => boolean) => BackHandler.addEventListener("hardwareBackPress", close);
 
 declare const require: (id: string) => unknown;
 interface SafeAreaModule {
@@ -49,7 +53,10 @@ export function useDrag(drag: DragHandlers): object {
       // A press underneath gives way once the finger is clearly dragging.
       onMoveShouldSetPanResponderCapture: wants,
       onPanResponderGrant: (event) => latest.current.onStart({ x: event.nativeEvent.locationX, y: event.nativeEvent.locationY }),
-      onPanResponderMove: (_, g) => latest.current.onMove({ dx: g.dx, dy: g.dy }),
+      onPanResponderMove: (event, g) => {
+        if (latest.current.singleTouch && g.numberActiveTouches > 1) end(true)(event, g);
+        else latest.current.onMove({ dx: g.dx, dy: g.dy });
+      },
       onPanResponderRelease: end(false),
       onPanResponderTerminate: end(true),
       onPanResponderTerminationRequest: () => latest.current.canYield?.() ?? false,
@@ -95,4 +102,10 @@ export function useKeyboardHeight(): number {
     };
   }, []);
   return height;
+}
+
+export function watchForeground(change: (active: boolean) => void) {
+  change(AppState.currentState == null || AppState.currentState === "active");
+  const subscription = AppState.addEventListener("change", state => change(state === "active"));
+  return () => subscription.remove();
 }

@@ -1,3 +1,4 @@
+import { project } from "./sheet-math";
 import { useLayoutEffect, useRef } from "react";
 import { useDialog, type DialogOptions } from "./dialog";
 import { isRtl, useLatest } from "./dom";
@@ -9,9 +10,6 @@ export interface SheetOptions extends Pick<DialogOptions, "open" | "onClose"> {
   readonly side: "bottom" | "start" | "end";
   readonly stops?: readonly number[];
 }
-
-/** Where a throw would come to rest by itself. */
-const project = (velocity: number) => velocity * 0.12;
 
 /** A sheet is one number: how far it is from being fully open, in pixels. A spring moves it, or a finger. */
 export function useSheet({ open, onClose, side, stops }: SheetOptions) {

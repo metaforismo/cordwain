@@ -131,3 +131,53 @@ describe("cordwain check and cordwain explain (--json, native binary and wasm fa
     }
   });
 });
+
+describe("phone availability", () => {
+  const code = [
+    'import { Tree, ColorField as Colour, Calendar, Button, type List } from "cordwain";',
+    'import * as C from "cordwain";',
+    'import { Image } from "elsewhere";',
+    'function local(Tree, C, Button) { return <><Tree/><C.Tree/><Button form="x"/></>; }',
+    'const view = <>🌙<Tree/><Colour/><C.Tree/><Button {...props} form="x"/><Image/></>;',
+  ].join("\n");
+
+  test("the compiler only returns phone metadata on phone targets", async () => {
+    const { getWasmCompiler } = await import("../../packages/cordwain/src/compiler/wasm");
+    const wasm = getWasmCompiler();
+    const req = { file: "App.tsx", code };
+    expect(wasm.compile(req)).not.toHaveProperty("componentImports");
+    expect(wasm.compile(req)).not.toHaveProperty("jsxUses");
+    for (const target of ["native", "ios", "android", "host"] as const) {
+      const result = wasm.compile({ ...req, target });
+      expect(result.componentImports).toHaveLength(5);
+      expect(result.jsxUses).toHaveLength(4);
+    }
+  });
+
+  for (const target of ["native", "ios", "android", "host", "web", undefined]) {
+    test(`check ${target ?? "default"} resolves aliases, namespaces, unused imports and explicit props`, () => {
+      const dir = realpathSync(mkdtempSync(join(tmpdir(), "cordwain-phone-")));
+      try {
+        const file = join(dir, "App.tsx");
+        writeFileSync(file, code);
+        const args = ["check", file, ...(target ? ["--target", target] : [])];
+        const res = runCli([...args, "--json"], "wasm");
+        const phone = target && target !== "web";
+        expect(res.status).toBe(phone ? 1 : 0);
+        const { diagnostics } = JSON.parse(res.stdout) as { diagnostics: import("../../packages/cordwain/src/compiler/wasm").Diagnostic[] };
+        expect(diagnostics.map(d => code.slice(d.start, d.end))).toEqual(phone ? ["Calendar", "Tree", "Colour", "C.Tree", "form"] : []);
+        if (!phone) return;
+        for (const d of diagnostics) {
+          expect(d.line).toBe(code.slice(0, d.start).split("\n").length);
+          expect(d.column).toBe(d.start - code.lastIndexOf("\n", d.start));
+          expect(d.file).toBe(file);
+        }
+        expect(diagnostics[2]?.message).toContain("ColorField does not exist on the phone.");
+        expect(diagnostics[4]?.message).toBe('Button has no prop "form" on the phone. The host cannot submit an HTML form. Call the action in onClick.');
+        expect(runCli(args, "native").stdout).toContain(diagnostics[4]!.message);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  }
+});

@@ -76,7 +76,17 @@ impl<'a> CompileOptions<'a> {
 }
 
 #[derive(Debug, Clone)]
+pub struct ComponentReference {
+    pub binding: DeclId,
+    pub name: String,
+    pub span: SpanLoc,
+    pub attributes: Vec<(String, SpanLoc)>,
+}
+
+#[derive(Debug, Clone)]
 pub struct Compilation {
+    pub component_imports: Vec<ComponentReference>,
+    pub jsx_uses: Vec<ComponentReference>,
     pub edits: Vec<Edit>,
     /// Edits with UTF-16 offsets (for JS callers that inspect raw edits).
     pub edits_utf16: Vec<Edit>,
@@ -266,6 +276,8 @@ pub fn compile(source: &str, file_name: &str, opts: &CompileOptions<'_>) -> Comp
             code: None,
             map: None,
             calls_ir: Vec::new(),
+            component_imports: Vec::new(),
+            jsx_uses: Vec::new(),
             used_deps: BTreeMap::new(),
         };
     }
@@ -287,7 +299,44 @@ pub fn compile(source: &str, file_name: &str, opts: &CompileOptions<'_>) -> Comp
         })
     };
 
-    let scopes = Scopes::build(program, source, &is_source);
+    let is_native_target = matches!(opts.target, "native" | "ios" | "android" | "host");
+    let scopes = Scopes::collect(program, source, &is_source, is_native_target);
+    let mut component_imports = Vec::new();
+    let mut jsx_uses = Vec::new();
+    if is_native_target {
+        let locate = |span: Span| {
+            let (start, line, column) = line_index.locate(span.start as usize);
+            let end = line_index.byte_to_utf16(span.end as usize);
+            SpanLoc { start, end, line, column }
+        };
+        for &(binding, span) in &scopes.component_imports {
+            let name = match &scopes.decl(binding).kind {
+                DeclKind::ImportNamed { imported, .. } => imported.clone(),
+                _ => "*".to_string(),
+            };
+            component_imports.push(ComponentReference {
+                binding, name, span: locate(span), attributes: Vec::new(),
+            });
+        }
+        for &(binding, opening) in &scopes.jsx_uses {
+            // Named tags inherit the import name. Namespace tags supply their own member.
+            let name = match &opening.name {
+                JSXElementName::MemberExpression(m) => m.property.name.to_string(),
+                _ => String::new(),
+            };
+            let mut attributes = Vec::new();
+            for attr in &opening.attributes {
+                if let JSXAttributeItem::Attribute(a) = attr {
+                    if let JSXAttributeName::Identifier(id) = &a.name {
+                        attributes.push((id.name.to_string(), locate(id.span)));
+                    }
+                }
+            }
+            jsx_uses.push(ComponentReference {
+                binding, name, span: locate(opening.name.span()), attributes,
+            });
+        }
+    }
 
     // Build map of DeclId -> Cordwain API kind.
     let mut apis: HashMap<DeclId, ApiKind> = HashMap::new();
@@ -364,6 +413,8 @@ pub fn compile(source: &str, file_name: &str, opts: &CompileOptions<'_>) -> Comp
             code: None,
             map: None,
             calls_ir: Vec::new(),
+            component_imports,
+            jsx_uses,
             used_deps: dep_tracker.used,
         };
     }
@@ -422,7 +473,6 @@ pub fn compile(source: &str, file_name: &str, opts: &CompileOptions<'_>) -> Comp
         })
         .collect();
 
-    let is_native_target = matches!(opts.target, "native" | "ios" | "android" | "host");
     let is_host_target = opts.target == "host";
     let host_bundle = if is_host_target && !compiler.native_tables.is_empty() && compiler.diagnostics.is_empty() {
         Some(build_host_bundle(&compiler.native_tables, opts.config))
@@ -559,6 +609,8 @@ pub fn compile(source: &str, file_name: &str, opts: &CompileOptions<'_>) -> Comp
         code,
         map,
         calls_ir: compiler.calls_ir,
+        component_imports,
+        jsx_uses,
         used_deps: compiler.deps.used,
     }
 }

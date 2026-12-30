@@ -47,17 +47,17 @@ test("each reason and alternative is a sentence about available parts", () => {
   }
 });
 
-test("the Dialog JSX diagnostic says not on the phone", () => {
+test("the Calendar JSX diagnostic says not on the phone", () => {
   const file = resolve(root, "test/unit/types.tsx");
   const config = ts.readConfigFile(resolve(root, "tsconfig.json"), ts.sys.readFile).config;
   const { options } = ts.parseJsonConfigFileContent({ ...config, files: [file], include: [] }, ts.sys, root);
   const host = ts.createCompilerHost(options);
-  const source = host.readFile(file)!.replace("// @ts-expect-error Dialog is not on the phone.", "");
+  const source = host.readFile(file)!.replace("// @ts-expect-error Calendar is not on the phone.", "");
   const readFile = host.readFile;
   host.readFile = path => path === file ? source : readFile(path);
   const program = ts.createProgram([file], options, host);
   const diagnostics = program.getSemanticDiagnostics(program.getSourceFile(file));
-  const tag = source.indexOf("<PhoneDialog open");
+  const tag = source.indexOf("<PhoneCalendar open");
   expect(diagnostics.some(d => d.start !== undefined && d.start >= tag &&
     ts.flattenDiagnosticMessageText(d.messageText, " ").includes("not on the phone"))).toBe(true);
 });

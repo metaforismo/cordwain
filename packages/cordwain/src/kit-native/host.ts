@@ -16,6 +16,20 @@ export interface HostHandle {
   measureInWindow?(done: (x: number, y: number, width: number, height: number) => void): void;
 }
 
+export interface ModalHostProps extends HostProps {
+  readonly visible?: boolean;
+  readonly transparent?: boolean;
+  readonly statusBarTranslucent?: boolean;
+  readonly onRequestClose?: () => void;
+}
+
+export interface FingerEvent { readonly nativeEvent: { readonly pageX: number; readonly pageY: number } }
+export interface OverlayEvents {
+  readonly onAccessibilityEscape?: () => void;
+  readonly onTouchStart?: (event: FingerEvent) => void;
+  readonly onTouchMove?: (event: FingerEvent) => void;
+  readonly onTouchCancel?: () => void;
+}
 export interface HostProps {
   readonly ref?: Ref<HostHandle> | undefined;
   readonly children?: ReactNode;
@@ -107,6 +121,7 @@ export interface InputHostProps extends HostProps {
   readonly onContentSizeChange?: ((event: { readonly nativeEvent: { readonly contentSize: { readonly width: number; readonly height: number } } }) => void) | undefined;
 }
 export interface ScrollHostProps extends HostProps {
+  readonly scrollEnabled?: boolean;
   readonly horizontal?: boolean | undefined;
   readonly contentContainerStyle?: StyleInput;
   readonly keyboardShouldPersistTaps?: "always" | "never" | "handled" | undefined;
@@ -135,6 +150,7 @@ export interface DragHandlers {
   readonly axis: "x" | "y";
   /** Takes the finger already when it comes down, as a slider does. */
   readonly immediate?: boolean;
+  readonly singleTouch?: boolean;
   readonly canYield?: () => boolean;
   /** Where it came down, inside the view. */
   onStart(at: { readonly x: number; readonly y: number }): void;

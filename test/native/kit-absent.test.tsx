@@ -12,14 +12,14 @@ test("every absent component imports without throwing", () => {
   for (const { name, prop } of missing) if (!prop) expect(typeof Reflect.get(kit, name), name).toBe("function");
 });
 
-for (const dev of [true, false]) test("Dialog throws only at render, development=" + dev, () => {
+for (const dev of [true, false]) test("Calendar throws only at render, development=" + dev, () => {
   const prior = Object.getOwnPropertyDescriptor(globalThis, "__DEV__");
   Object.assign(globalThis, { __DEV__: dev });
   try {
-    const element = h(kit.Dialog, { "not on the phone": undefined as never });
+    const element = h(kit.Calendar, { "not on the phone": undefined as never });
     expect(() => render(element)).toThrow(dev
-      ? "Dialog does not exist on the phone. Not built for the phone yet. Use Modal from react-native with a Card inside."
-      : "Dialog: not on the phone");
+      ? "Calendar does not exist on the phone. Not built for the phone yet. Use a date input with a format hint."
+      : "Calendar: not on the phone");
   } finally {
     if (prior) Object.defineProperty(globalThis, "__DEV__", prior);
     else Reflect.deleteProperty(globalThis, "__DEV__");

@@ -45,6 +45,9 @@ struct Scope<'a> {
 }
 
 pub struct Scopes<'a> {
+    collect_components: bool,
+    pub component_imports: Vec<(DeclId, oxc_span::Span)>,
+    pub jsx_uses: Vec<(DeclId, &'a JSXOpeningElement<'a>)>,
     scopes: Vec<Scope<'a>>,
     pub decls: Vec<DeclInfo<'a>>,
     /// Maps `IdentifierReference.span.start` -> resolved `DeclId`.
@@ -61,6 +64,15 @@ impl<'a> Scopes<'a> {
         source: &'a str,
         is_source: &dyn Fn(&str) -> bool,
     ) -> Self {
+        Self::collect(program, source, is_source, false)
+    }
+
+    pub fn collect(
+        program: &'a Program<'a>,
+        source: &'a str,
+        is_source: &dyn Fn(&str) -> bool,
+        collect_components: bool,
+    ) -> Self {
         let mut scopes = Vec::with_capacity(16);
         scopes.push(Scope {
             parent: None,
@@ -68,6 +80,9 @@ impl<'a> Scopes<'a> {
             bindings: Vec::with_capacity(16),
         });
         let mut this = Self {
+            collect_components,
+            component_imports: Vec::new(),
+            jsx_uses: Vec::new(),
             scopes,
             decls: Vec::with_capacity(32),
             ref_to_decl: HashMap::with_capacity(64),
@@ -251,7 +266,7 @@ impl<'a> Scopes<'a> {
                                         self.safe_readers.push(local);
                                     }
                                 }
-                                self.add_decl(
+                                let binding = self.add_decl(
                                     scope,
                                     local,
                                     DeclKind::ImportNamed {
@@ -259,6 +274,9 @@ impl<'a> Scopes<'a> {
                                         imported,
                                     },
                                 );
+                                if self.collect_components && spec_str == "cordwain" {
+                                    self.component_imports.push((binding, s.local.span));
+                                }
                             }
                             ImportDeclarationSpecifier::ImportDefaultSpecifier(s) => {
                                 self.add_decl(
@@ -274,13 +292,16 @@ impl<'a> Scopes<'a> {
                                 if source_match && !self.safe_readers.contains(&local) {
                                     self.safe_readers.push(local);
                                 }
-                                self.add_decl(
+                                let binding = self.add_decl(
                                     scope,
                                     local,
                                     DeclKind::ImportNamespace {
                                         specifier: spec_str.clone(),
                                     },
                                 );
+                                if self.collect_components && spec_str == "cordwain" {
+                                    self.component_imports.push((binding, s.local.span));
+                                }
                             }
                         }
                     }
@@ -1234,6 +1255,27 @@ impl<'a> Scopes<'a> {
             if let Some(decl_id) = self.lookup_in(scope, id.name.as_str()) {
                 self.ref_to_decl.insert(id.span.start, decl_id);
                 self.all_refs.push((id.span.start, decl_id));
+            }
+        }
+        if self.collect_components {
+            let opening = &el.opening_element;
+            let binding = match &opening.name {
+                JSXElementName::IdentifierReference(id) => self.lookup_span(id.span.start),
+                JSXElementName::MemberExpression(member) => match &member.object {
+                    JSXMemberExpressionObject::IdentifierReference(id) => self.lookup_in(scope, id.name.as_str()),
+                    _ => None,
+                },
+                _ => None,
+            };
+            if let Some(id) = binding {
+                let matches_import = match (&self.decl(id).kind, &opening.name) {
+                    (DeclKind::ImportNamed { specifier, .. }, JSXElementName::IdentifierReference(_))
+                    | (DeclKind::ImportNamespace { specifier }, JSXElementName::MemberExpression(_)) => specifier == "cordwain",
+                    _ => false,
+                };
+                if matches_import {
+                    self.jsx_uses.push((id, opening));
+                }
             }
         }
         for attr in &el.opening_element.attributes {
