@@ -39,6 +39,6 @@ export default defineConfig({
         reanimated: src("native/reanimated.ts"),
       },
     },
-    rollupOptions: { external: [/^react/, /^welt\//, "#platform"], output: { chunkFileNames: "shared/kit-[name].js" } },
+    rollupOptions: { external: [/^react/, /^welt\//, "#platform"], output: { chunkFileNames: "kit-[name].js" } },
   },
 });
