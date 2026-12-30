@@ -1,0 +1,32 @@
+import "./kit-setup";
+import { expect, test } from "bun:test";
+import { h, render, one, setup, styleOf, press, call, log, byType } from "./kit-utils";
+import { actionCases } from "./kit-action-cases";
+const kit = await import("../../packages/cordwain/src/kit-native");
+setup();
+const { Segmented, PlusIcon } = kit;
+const options = [{ label: "Day", value: "d" }, { label: "Night", value: "n", icon: h(PlusIcon) }, { label: "Later", value: "l", disabled: true }];
+actionCases((props, fire) => h(Segmented, { ...props, label: "Time", options, value: "n", onChange: fire }), "radio", "Day", "d");
+test("group and checked state, size, style and disabled item", () => {
+  const values: string[] = [];
+  const tree = render(h(Segmented, { label: "Time", size: "sm", style: { margin: 3 }, options, value: "n", onChange: v => values.push(v) }));
+  expect(styleOf(one(tree, "radiogroup", "Time"))).toMatchObject({ margin: 3, borderRadius: 9 });
+  expect(one(tree, "radio", "Night").props.accessibilityState).toMatchObject({ checked: true });
+  for (const label of ["Night","Later"]) press(tree, one(tree,"radio",label));
+  expect(values).toEqual([]);
+});
+test("slide previews the next option and commits only on release", () => {
+  const values: string[] = [];
+  const tree = render(h(Segmented, { label: "Time", options, value: "d", onChange: v => values.push(v) }));
+  const day = one(tree,"radio","Day");
+  const night = one(tree,"radio","Night");
+  const selected = styleOf(day).backgroundColor;
+  for (const [i,n] of [day,night].entries()) call(n,"onLayout",{ nativeEvent: { layout: { x: 70*i, width: 70, y: 0, height: 44 } } });
+  const drag = one(tree,"radiogroup").props.responder as Record<string,(e: object,g: object)=>void>;
+  tree.act(() => drag.onPanResponderGrant!({ nativeEvent: { locationX: 20, locationY: 10 } }, {}));
+  tree.act(() => drag.onPanResponderMove!({}, { dx: 80, dy: 0 }));
+  expect(styleOf(one(tree,"radio","Night")).backgroundColor).toBe(selected);
+  expect(values).toEqual([]);
+  tree.act(() => drag.onPanResponderRelease!({}, { dx: 80, dy: 0, vx: 0, vy: 0 }));
+  expect(values).toEqual(["n"]);
+});
