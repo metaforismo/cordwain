@@ -30,3 +30,7 @@ test("popover arrow follows the anchor within rounded corners and can be hidden"
     tree.unmount();
   }
 });
+test("action sheet uses full height rows for commands and cancellation", () => {
+  const tree = render(h(ActionSheet, { title: "Changes", open: true, onClose() {}, items: [{ label: "Save" }] }));
+  for (const name of ["Save", "Cancel"]) expect(styleOf(one(tree, "button", name)).minHeight).toBe(56);
+});

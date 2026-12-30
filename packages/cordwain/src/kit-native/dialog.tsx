@@ -15,6 +15,7 @@ import { grows, line } from "./look";
 import { useOverlay } from "./overlay";
 import { useSafeInsets } from "./safe-area";
 import { begin, next } from "./sheet-hand";
+import { Pressable } from "./pressable";
 import { Text } from "./text";
 
 export interface SheetProps {
@@ -56,6 +57,11 @@ const grip = baseStyle({ alignSelf: "center", w: 36, h: 5, r: "full", mt: 8, mb:
 const head = baseStyle({ ps: 24, pe: 14, gap: 12, py: 6 });
 const body = baseStyle({ px: 24, pb: 24, pt: 4, gap: 16 });
 const actions = baseStyle({ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8, px: 24, pt: 14, pb: 18, borderT: "line" });
+const actionHead = baseStyle({ bg: "overlay", r: "18px 18px 0 0", p: 16, gap: 4 });
+const actionBody = baseStyle({ bg: "overlay", r: "0 0 18px 18px", overflow: "hidden" });
+const actionCancel = baseStyle({ bg: "overlay", r: "lg", overflow: "hidden" });
+const actionRow = baseStyle({ justifyContent: "center", alignItems: "center", px: 16, py: 8, borderT: "line" });
+const actionPressed = baseStyle({ bg: "control" });
 const behind = { transform: [{ scale: 0.96 }] };
 export const RevealRow = createContext<((y: number) => void) | null>(null);
 const Parent = createContext<((delta: number) => void) | null>(null);
@@ -223,7 +229,11 @@ function Panel({ search, groups, dialog = false, narrow, dismissable = true, ale
   const height = windowed && ready ? target : below ? Math.max(0, ready ? extent : ceiling) : available;
   const bottom = keyboard + (middle ? (available - height) / 2 : 0);
   const position = below ? { left: safe.left + (span - wide) / 2 } : { [side]: wide === extent ? 0 : extent - wide };
-  const header = <View onLayout={e => sizeHeader(e.nativeEvent.layout.height)}>
+  const header = action ? <View style={paint(env, 0, actionHead)} onLayout={e => sizeHeader(e.nativeEvent.layout.height)}>
+    <Text ref={layer.title} align="center" text="strong" tone="secondary">{title}</Text>
+    {typeof description === "string" || typeof description === "number"
+      ? <Text align="center" tone="secondary">{description}</Text> : description}
+  </View> : <View onLayout={e => sizeHeader(e.nativeEvent.layout.height)}>
     {below && !windowed && <View style={paint(env, 0, grip)} />}
     <View style={paint(env, 0, line, head)}>
       <Heading ref={safeFocus ? undefined : layer.title} style={paint(env, 0, grows)}>{title}</Heading>
@@ -232,7 +242,7 @@ function Panel({ search, groups, dialog = false, narrow, dismissable = true, ale
     {search}
   </View>;
   const buttons = footer != null && <View onLayout={e => sizeFooter(e.nativeEvent.layout.height)}
-    style={paint(env, 0, actions)}>{words(footer)}</View>;
+    style={action ? { paddingTop: 8 } : paint(env, 0, actions)}>{words(footer)}</View>;
   const Surface = dialog && !needsPortalRoot ? Animated.View : View;
   const value = layer.progress.animated;
   const zoom = windowed && !env.reducedMotion && "interpolate" in value && typeof value.interpolate === "function"
@@ -246,7 +256,7 @@ function Panel({ search, groups, dialog = false, narrow, dismissable = true, ale
   return layer.draw(
     <Parent.Provider value={change}>
       <Surface {...drag} role={alert ? "alertdialog" : "dialog"} accessibilityLabel={title} aria-hidden={!ready} pointerEvents={ready ? "auto" : "none"}
-        style={[paint(env, 0, surface, middle ? rounded : below && lower), style, position, zoom,
+        style={[action ? { position: "absolute", paddingHorizontal: 12 } : paint(env, 0, surface, middle ? rounded : below && lower), style, position, zoom,
           { width: wide, height, bottom, paddingBottom: pad, opacity: ready ? 1 : 0 }, depth > 0 && !env.reducedMotion && behind]}>
         <PanelFields.Provider value={dialog ? register : null}><KeyboardContext.Provider value={reveal}>
           {/* Keep both scroll views mounted so the focused field never changes parents. */}
@@ -259,8 +269,8 @@ function Panel({ search, groups, dialog = false, narrow, dismissable = true, ale
               <RevealRow.Provider value={revealRow}>
               <ScrollView {...(groups && !needsPortalRoot ? { stickyHeaderIndices: groups, onContentSizeChange: (_: number, h: number) => sizeBody(h) } : {})} {...(pinned ? scrolling : { scrollEnabled: false })} keyboardShouldPersistTaps="handled"
                 style={pinned ? { height: Math.max(0, height - pad - fixed) } : { flexGrow: 0, flexShrink: 0 }}>
-                {groups && !needsPortalRoot ? children : <View onLayout={e => sizeBody(e.nativeEvent.layout.height)} style={[!groups && paint(env, 0, body), pinned && shiftList]}>
-                  {words(description, true)}{words(children)}
+                {groups && !needsPortalRoot ? children : <View onLayout={e => sizeBody(e.nativeEvent.layout.height)} style={[action ? paint(env, 0, actionBody) : !groups && paint(env, 0, body), pinned && shiftList]}>
+                  {!action && words(description, true)}{words(children)}
                 </View>}
               </ScrollView>
               </RevealRow.Provider>
@@ -334,12 +344,22 @@ export interface ActionSheetProps extends Pick<SheetProps, "open" | "onClose" | 
 }
 
 export function ActionSheet({ items, cancel = "Cancel", ...props }: ActionSheetProps) {
-  return <Panel {...props} action footer={<Button onClick={props.onClose}>{cancel}</Button>}>
+  const env = useKit();
+  return <Panel {...props} action footer={<View style={paint(env, 0, actionCancel)}>
+    <Pressable onClick={props.onClose} style={({ pressed }) => [paint(env, 0, actionRow, pressed && actionPressed),
+      { minHeight: 56, borderTopWidth: 0 }]}>
+      <Text align="center" tone="accent" style={{ fontWeight: "700" }}>{cancel}</Text>
+    </Pressable>
+  </View>}>
     {items.map((item, index) => {
-      if (item.type === "separator") return <View key={index} />;
-      if (item.type === "heading") return <Heading key={index}>{item.label}</Heading>;
-      return <Button key={index} variant={item.danger ? "danger" : "quiet"} icon={item.icon} disabled={!!item.disabled}
-        onClick={() => { item.onSelect?.(); if (!item.keepOpen) props.onClose(); }}>{item.label}</Button>;
+      if (item.type === "separator") return null;
+      if (item.type === "heading") return <Heading key={index} align="center" tone="secondary">{item.label}</Heading>;
+      return <Pressable key={index} disabled={item.disabled} accessibilityLabel={item.label}
+        style={({ pressed }) => [paint(env, 0, actionRow, pressed && actionPressed), { minHeight: 56, borderTopWidth: 0.5 }]}
+        onClick={() => { item.onSelect?.(); if (!item.keepOpen) props.onClose(); }}>
+        {item.icon}
+        <Text align="center" tone={item.disabled ? "tertiary" : item.danger ? "danger" : "accent"}>{item.label}</Text>
+      </Pressable>;
     })}
   </Panel>;
 }
