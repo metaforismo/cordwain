@@ -18,3 +18,4 @@ export { SafeArea, useSafeInsets, type Edge, type SafeAreaProps } from "./safe-a
 export { VisuallyHidden } from "./visually-hidden";
 export type { ClickEvent } from "./kit";
 export { Button, type ButtonProps } from "./button";
+export { IconButton, type IconButtonProps } from "./icon-button";
