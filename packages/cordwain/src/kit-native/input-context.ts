@@ -1,4 +1,4 @@
-import { createContext, type RefObject } from "react";
+import { createContext, useSyncExternalStore, type RefObject } from "react";
 import type { HostHandle } from "./host";
 
 export interface FieldState {
@@ -17,3 +17,26 @@ export const GroupContext = createContext<{
   focus: (value: boolean) => void;
 } | null>(null);
 export const KeyboardContext = createContext<((target: HostHandle | null) => void) | null>(null);
+
+const labels = new Map<string, string>();
+const listeners = new Set<() => void>();
+export const inputs = new Map<string, HostHandle>();
+
+export function registerLabel(id: string, label: string) {
+  labels.set(id, label);
+  for (const listener of listeners) listener();
+  return () => {
+    if (labels.get(id) === label) labels.delete(id);
+    for (const listener of listeners) listener();
+  };
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+const idle = () => () => {};
+export function useLabel(id?: string) {
+  const read = () => id ? labels.get(id) : undefined;
+  return useSyncExternalStore(id ? subscribe : idle, read, read);
+}

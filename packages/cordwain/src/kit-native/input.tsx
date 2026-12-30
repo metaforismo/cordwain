@@ -3,7 +3,7 @@ import { TextInput } from "#platform";
 import { baseStyle } from "../style";
 import { colorOf, paint, useKit } from "./kit";
 import type { HostHandle, InputHostProps } from "./host";
-import { FieldContext, GroupContext, KeyboardContext } from "./input-context";
+import { FieldContext, GroupContext, KeyboardContext, inputs, useLabel } from "./input-context";
 import { keyboard, type InputType } from "./keyboard";
 
 export interface InputProps extends Omit<InputHostProps, "children" | "value" | "onChangeText" | "keyboardType" | "returnKeyType" | "textContentType"> {
@@ -38,6 +38,7 @@ export function Input({ value, onChange, disabled, busy, readOnly, type = "text"
   const field = useContext(FieldContext);
   const group = useContext(GroupContext);
   const reveal = useContext(KeyboardContext);
+  const label = useLabel(rest.id);
   const own = useRef<HostHandle | null>(null);
   const [focused, focus] = useState(false);
   const off = !!(disabled || group?.disabled);
@@ -46,6 +47,10 @@ export function Input({ value, onChange, disabled, busy, readOnly, type = "text"
     !group && (invalid ?? field?.invalid) && danger, !group && off && muted);
   return <TextInput {...rest} {...keyboard(type, inputMode, autoComplete, enterKeyHint)}
     ref={node => {
+      if (rest.id) {
+        if (node && !off) inputs.set(rest.id, node);
+        else if (inputs.get(rest.id) === own.current) inputs.delete(rest.id);
+      }
       own.current = node;
       if (field) field.input.current = node;
       if (group) group.input.current = node;
@@ -54,7 +59,7 @@ export function Input({ value, onChange, disabled, busy, readOnly, type = "text"
     }}
     id={rest.id ?? field?.id} value={value} editable={editable} readOnly={readOnly}
     secureTextEntry={type === "password" || rest.secureTextEntry}
-    accessibilityLabel={rest["aria-label"] ?? rest.accessibilityLabel ?? field?.label}
+    accessibilityLabel={rest["aria-label"] ?? rest.accessibilityLabel ?? field?.label ?? label}
     accessibilityHint={field?.hint ?? rest.accessibilityHint}
     accessibilityState={{ ...rest.accessibilityState, disabled: off, busy }}
     placeholderTextColor={rest.placeholderTextColor ?? colorOf(env, placeholder)}
