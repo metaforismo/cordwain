@@ -3,5 +3,6 @@
   {"name": "Button", "prop": "type", "reason": "There is no HTML form on the phone.", "instead": "Call the action in onClick."},
   {"name": "Button", "prop": "form", "reason": "The host cannot submit an HTML form.", "instead": "Call the action in onClick."},
   {"name": "IconButton", "prop": "tooltip", "reason": "The phone kit has no tooltip overlay.", "instead": "Use label and shortcut for spoken help."},
-  {"name": "ButtonGroup", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."}
+  {"name": "ButtonGroup", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
+  {"name": "Toggle", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."}
 ]
