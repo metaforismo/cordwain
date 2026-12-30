@@ -21,3 +21,7 @@ test("single can clear the value", () => {
   press(tree, one(tree, "button", "Bold"));
   expect(values).toEqual([null]);
 });
+const group = (disabled = false) => render(h(ToggleGroup, { label: "Format", options, disabled, value: null, onChange() {} }));
+test("outer height includes the two borders", () => expect(styleOf(one(group(), "group")).minHeight).toBe(44));
+test("cell fits between the borders", () => expect(styleOf(one(group(), "button", "Bold")).minHeight).toBe(42));
+test("cell target includes the borders", () => expect(one(group(), "button", "Bold").props.hitSlop).toEqual({ top: 1, bottom: 1 }));

@@ -50,9 +50,10 @@ export type ToggleGroupProps<V extends string> = ChoiceRow<V> & (
   }
 );
 
-const row = baseStyle({ flexDirection: "row", maxW: "100%", border: "edge line-strong", bg: "overlay", shadow: "lip", overflow: "hidden" });
+const hit = { top: 1, bottom: 1 };
+const row = baseStyle({ minH: 44, flexDirection: "row", maxW: "100%", border: "edge line-strong", bg: "overlay", shadow: "lip", overflow: "hidden" });
 const sizes = { sm: baseStyle({ r: "sm" }), md: baseStyle({ r: "md" }) };
-const cell = baseStyle({ r: 0, border: 0, px: 12, py: 0, shrink: 1 });
+const cell = baseStyle({ minH: 42, r: 0, border: 0, px: 12, py: 0, shrink: 1 });
 const divider = baseStyle({ borderS: "edge line" });
 const inset = baseStyle({ shadow: "groove" });
 const sign = baseStyle({ px: 6 });
@@ -67,7 +68,7 @@ export function ToggleGroup<V extends string>(props: ToggleGroupProps<V>) {
     props.onChange(options.filter(item => item.value === v || selected(item.value)).map(item => item.value));
   }
   return <View role="group" aria-label={label} style={[paint(env, 0, row, sizes[size]), env.rtl && rtl, style]}>
-    {options.map((item, index) => <Button key={item.value} aria-label={item.label} variant="quiet" size={size}
+    {options.map((item, index) => <Button hitSlop={hit} key={item.value} aria-label={item.label} variant="quiet" size={size}
       disabled={disabled || item.disabled} busy={busy} pressed={selected(item.value)} onClick={() => flip(item.value)}
       style={paint(env, 0, cell, index > 0 && divider, selected(item.value) && inset, !!item.icon && sign)}>
       {item.icon ?? item.label}
