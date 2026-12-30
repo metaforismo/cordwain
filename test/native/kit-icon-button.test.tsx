@@ -16,3 +16,16 @@ test("label, shortcut, icon, variant, pressed state and size", () => {
   expect(styleOf(n).boxShadow).toBeTruthy();
   expect(byType(tree, "View").length).toBeGreaterThan(0);
 });
+for (const [fontScale, side, width] of [[1,16,44],[1.5,24,46],[3,32,54]] as const) {
+  test("icon and face at scale " + fontScale, () => {
+    updateNativeEnv({ fontScale });
+    const tree = render(h(IconButton, { label: "Add", children: h(PlusIcon, { testID: "plus" }) }));
+    expect(styleOf(tree.findByTestID("plus"))).toMatchObject({ width: side, height: side });
+    expect(styleOf(one(tree, "button")).width).toBe(width);
+    expect(styleOf(byType(tree, "View")[1]!).height).toBe(1.5 * side / 16);
+  });
+}
+test("custom icon size leaves eleven points on both sides", () => {
+  const tree = render(h(IconButton, { label: "Add", children: h(PlusIcon, { size: 32 }) }));
+  expect(styleOf(one(tree,"button"))).toMatchObject({ width: 54, minHeight: 54 });
+});

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { isValidElement, type ReactNode } from "react";
 import { baseStyle } from "../style";
 import { Button, type ButtonProps } from "./button";
 import { paint, useKit } from "./kit";
@@ -18,7 +18,11 @@ const squares = {
   lg: baseStyle({ w: 50, px: 0 }),
 };
 
-export function IconButton({ label, shortcut, variant = "quiet", size = "md", style, ...rest }: IconButtonProps) {
-  const square = paint(useKit(), 0, squares[size]);
-  return <Button accessibilityHint={shortcut} {...rest} aria-label={label} variant={variant} size={size} style={style ? [square, style] : square} />;
+export function IconButton({ label, shortcut, children, variant = "quiet", size = "md", style, ...rest }: IconButtonProps) {
+  const env = useKit();
+  const square = paint(env, 0, squares[size]);
+  const icon = isValidElement<{ size?: number }>(children) && typeof children.props.size === "number" ? children.props.size : 16;
+  const width = Math.max(Number(square.width), icon * Math.min(2, env.fontScale) + 22);
+  const minHeight = Math.max(width, (size === "sm" ? 36 : Number(square.width)) * Math.max(1, env.fontScale));
+  return <Button accessibilityHint={shortcut} {...rest} aria-label={label} variant={variant} size={size} children={children} style={[square, { width, minHeight }, style]} />;
 }

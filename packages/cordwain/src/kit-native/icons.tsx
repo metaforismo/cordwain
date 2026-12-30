@@ -23,6 +23,7 @@ export interface IconProps {
 export function Icon({ path, flip = false, size = 16, label, color, style, testID }: IconProps & { /** The `d` of a path on a grid of 16. */ readonly path: string; /** Turns it round where people read from right to left. */ readonly flip?: boolean }): ReactNode {
   const env = useKit();
   const around = useContext(Ink);
+  size *= Math.min(2, env.fontScale);
   const unit = size / 16;
   const width = 1.5 * unit;
   const stroke = color ?? around ?? colorOf(env, ink);
