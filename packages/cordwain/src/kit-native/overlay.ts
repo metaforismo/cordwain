@@ -12,13 +12,16 @@ interface Options {
   onClose(): void;
   modal?: boolean;
   dismissable?: boolean;
+  duration?: number | undefined;
+  escape?: boolean;
+  initialFocus?: RefObject<HostHandle | null> | undefined;
   trigger?: RefObject<HostHandle | null>;
 }
 
 const ParentLayer = createContext<object | null>(null);
 const stack: { id: object; parent: object | null }[] = [];
 
-export function useOverlay({ open, onClose, modal = true, dismissable = true, trigger }: Options) {
+export function useOverlay({ open, onClose, modal = true, dismissable = true, trigger, initialFocus, duration, escape = true }: Options) {
   const env = useKit();
   const host = usePortalHost();
   const parent = useContext(ParentLayer);
@@ -54,7 +57,7 @@ export function useOverlay({ open, onClose, modal = true, dismissable = true, tr
     Keyboard.dismiss();
     const listener = host && listenBack(() => {
       if (!top()) return false;
-      close();
+      if (escape) close();
       return true;
     });
     return () => {
@@ -68,7 +71,7 @@ export function useOverlay({ open, onClose, modal = true, dismissable = true, tr
         if (previous) AccessibilityInfo.sendAccessibilityEvent(previous, "focus");
       }
     };
-  }, [mounted, host, progress, trigger, parent]);
+  }, [mounted, host, progress, trigger, parent, escape]);
 
   useLayoutEffect(() => () => progress.set(0), [progress]);
   useLayoutEffect(() => {
@@ -76,20 +79,21 @@ export function useOverlay({ open, onClose, modal = true, dismissable = true, tr
     let active = true;
     if (open) setPresent(true);
     progress.to(open ? 1 : 0, {
-      transition: QUICK, reducedMotion: env.reducedMotion || needsPortalRoot,
+      transition: duration ? { duration: env.reducedMotion ? 0.12 : open ? duration : 0.15, bounce: 0 } : QUICK,
+      reducedMotion: needsPortalRoot || (!duration && env.reducedMotion),
       onComplete(finished) {
         if (active && finished && !open) setPresent(false);
       },
     });
     return () => { active = false; };
-  }, [open, mounted, progress, env.reducedMotion]);
+  }, [open, mounted, progress, env.reducedMotion, duration]);
 
   const layerProps = {
     ref: body,
     accessibilityViewIsModal: !host && modal || undefined,
-    onAccessibilityEscape: close,
+    onAccessibilityEscape: escape ? close : () => {},
     onLayout() {
-      const first = title.current ?? body.current;
+      const first = initialFocus?.current ?? title.current ?? body.current;
       if (first && top() && open && !focused.current) {
         focused.current = true;
         AccessibilityInfo.sendAccessibilityEvent(first, "focus");
@@ -119,7 +123,7 @@ export function useOverlay({ open, onClose, modal = true, dismissable = true, tr
       pointerEvents: modal ? "auto" : "box-none",
     }, modal || dismissable ? outside : null, h(ParentLayer.Provider, { value: progress }, children));
     if (host) return h(Portal, { modal, children: layer });
-    return h(Modal, { visible: true, transparent: true, statusBarTranslucent: true, onRequestClose: close },
+    return h(Modal, { visible: true, transparent: true, statusBarTranslucent: true, onRequestClose: escape ? close : () => {} },
       needsPortalRoot ? h(PortalHost, { children: h(Portal, { modal, children: layer }) }) : layer);
   }
   return { mounted, progress, layerProps, title, draw, close };

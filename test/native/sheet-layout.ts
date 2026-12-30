@@ -14,7 +14,11 @@ export function checkSheetLayout(tree: RenderedRNTree, welt: boolean, large: boo
   }
   measure("Departure", 90);
   measure("Save", large ? 71 : 70);
-  const list = tree.findAll(n => n.type === (welt ? "Scroll" : "ScrollView"))[0]!;
+  const lists = tree.findAll(n => n.type === (welt ? "Scroll" : "ScrollView"));
+  assert.equal(lists.length, 2);
+  const list = lists[large ? 0 : 1]!;
+  assert.equal(lists[large ? 1 : 0]!.props.scrollEnabled, false);
+  if (!welt) assert.equal(list.props.scrollEnabled, true);
   assert.equal(words(list), large ? "DepartureTrainSave" : "Train");
   assert.equal(tree.findAll(n => words(n) === "DepartureTrainSave").length > 0, true);
 }

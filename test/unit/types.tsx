@@ -12,6 +12,6 @@ export const f = style({ w: "12" });
 // @ts-expect-error wrong keyword
 export const g = style({ display: "flexx" });
 
-import { Dialog as PhoneDialog } from "../../packages/cordwain/src/kit-native";
-// @ts-expect-error Dialog is not on the phone.
-export const unavailableDialog = <PhoneDialog open />;
+import { Calendar as PhoneCalendar } from "../../packages/cordwain/src/kit-native";
+// @ts-expect-error Calendar is not on the phone.
+export const unavailableCalendar = <PhoneCalendar open />;

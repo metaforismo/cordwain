@@ -76,3 +76,14 @@ for (const hosted of [false, true]) for (const large of [false, true]) {
   checkSheetLayout(tree, true, large);
   tree.unmount();
 }
+
+const { Dialog, ActionSheet, AlertDialog } = await import("../../packages/cordwain/src/kit-native/dialog");
+for (const hosted of [false, true]) {
+  const common = { title: "Train", open: true, onClose() {} };
+  for (const child of [h(Dialog, common), h(AlertDialog, { ...common, description: "Leave?", confirm: "Leave", onConfirm() {} }),
+    h(ActionSheet, { ...common, items: [] })]) {
+    const tree = renderRN(hosted ? h(PortalHost, { children: child }) : child);
+    assert.equal(tree.findAll(n => n.props.accessibilityLabel === "Train" && !!n.props.accessibilityRole).length, 1);
+    tree.unmount();
+  }
+}

@@ -153,3 +153,26 @@ for (const portal of [false, true]) for (const large of [false, true]) {
     checkSheetLayout(render(portal ? h(PortalHost, { children: sheet }) : sheet), false, large);
   });
 }
+
+import { useState } from "react";
+const { TextInput } = await import("../../packages/cordwain/src/kit-native/platform");
+function FooterField() {
+  const [value, write] = useState("");
+  const [focused, focus] = useState(false);
+  return h(TextInput, { value, onChangeText: write, onFocus: () => focus(true), onBlur: () => focus(false),
+    testID: focused ? "focused" : "blurred" });
+}
+for (const portal of [false, true]) test("footer field survives both threshold crossings, hosted=" + portal, () => {
+  const sheet = h(Sheet, { open: true, title: "Departure", stops: [320], footer: h(FooterField), onClose() {} }, "Train");
+  const tree = render(portal ? h(PortalHost, { children: sheet }) : sheet);
+  const input = () => byType(tree, "TextInput")[0]!;
+  tree.act(() => { call(input(), "onFocus"); call(input(), "onChangeText", "Berlin"); });
+  const measure = (label: string, height: number) => layout(tree,
+    tree.findAll(n => n.type === "View" && textOf(n) === label && typeof n.props.onLayout === "function").at(-1)!, 390, height);
+  measure("Departure", 90);
+  for (const height of [70, 71, 70]) {
+    measure("", height);
+    expect(input().props.value).toBe("Berlin");
+    expect(input().props.testID).toBe("focused");
+  }
+});

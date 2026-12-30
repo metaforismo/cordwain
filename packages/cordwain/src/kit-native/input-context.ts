@@ -18,6 +18,7 @@ export const GroupContext = createContext<{
   disabled: boolean;
   focus: (value: boolean) => void;
 } | null>(null);
+export const PanelFields = createContext<((delta: number) => void) | null>(null);
 export const KeyboardContext = createContext<((target: HostHandle | null, layout?: boolean) => void) | null>(null);
 
 const labels = new Map<string, string>();

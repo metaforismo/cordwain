@@ -1,6 +1,6 @@
 [
   {"name": "Accordion", "reason": "Not built for the phone yet.", "instead": "Use a Button for each heading and show the open section."},
-  {"name": "AlertDialog", "reason": "Not built for the phone yet.", "instead": "Use Alert.alert from react-native."},
+  {"name": "AlertDialog", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
   {"name": "Anchor", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
   {"name": "Area", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
   {"name": "Area", "prop": "name", "reason": "Native views do not submit HTML forms.", "instead": "Keep the value in app state."},
@@ -24,7 +24,7 @@
   {"name": "DateField", "reason": "Not built for the phone yet.", "instead": "Use TextField and give the date format in hint."},
   {"name": "DatePicker", "reason": "Not built for the phone yet.", "instead": "Use TextField and give the date format in hint."},
   {"name": "DateRangePicker", "reason": "Not built for the phone yet.", "instead": "Use two TextField controls for the start and end dates."},
-  {"name": "Dialog", "reason": "Not built for the phone yet.", "instead": "Use Modal from react-native with a Card inside."},
+  {"name": "Dialog", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
   {"name": "DropZone", "reason": "Phones have no files to drop.", "instead": "Use a Button to open the app's file picker."},
   {"name": "EmptyState", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
   {"name": "Field", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},

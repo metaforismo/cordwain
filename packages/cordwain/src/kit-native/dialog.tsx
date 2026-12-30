@@ -1,13 +1,15 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { needsPortalRoot, ScrollView, useDrag, useKeyboardHeight, View } from "#platform";
+import { Animated, needsPortalRoot, ScrollView, useDrag, useKeyboardHeight, View } from "#platform";
 import { DEP_SIZE, nativeEnvStore } from "../native";
 import { Spring } from "../logic/spring";
 import { baseStyle } from "../style";
+import { Button } from "./button";
+import type { MenuItem } from "../logic/menu";
 import { Heading } from "./heading";
 import type { HostHandle, StyleInput } from "./host";
 import { IconButton } from "./icon-button";
 import { CrossIcon } from "./icons";
-import { KeyboardContext } from "./input-context";
+import { KeyboardContext, PanelFields } from "./input-context";
 import { kitError, paint, useKit } from "./kit";
 import { grows, line } from "./look";
 import { useOverlay } from "./overlay";
@@ -61,11 +63,30 @@ const size = () => nativeEnvStore.signatureFor(DEP_SIZE);
 const words = (node: ReactNode, secondary = false) => typeof node === "string" || typeof node === "number"
   ? <Text tone={secondary ? "secondary" : "ink"}>{node}</Text> : node;
 
-export function Sheet({ open, onClose, title, description, children, footer, side = "bottom", width = 360,
-  stops, at, onAt, modal = true, scaleBehind = true, style }: SheetProps) {
+export interface DialogProps extends Pick<SheetProps, "open" | "onClose" | "title" | "description" | "children" | "footer" | "width" | "style"> {
+  /** Force a presentation on narrow screens. */
+  readonly narrow?: "sheet" | "window";
+  /** Allow tapping outside or pressing Close. */
+  readonly dismissable?: boolean;
+  /** Announce an urgent question. */
+  readonly alert?: boolean;
+}
+
+export function Sheet(props: SheetProps) {
+  return <Panel {...props} />;
+}
+
+export function Dialog(props: DialogProps) {
+  return <Panel {...props} dialog width={props.width ?? 480} />;
+}
+
+function Panel({ dialog = false, narrow, dismissable = true, alert = false, safeFocus, action = false, open, onClose, title, description, children, footer, side = "bottom", width = 360,
+  stops, at, onAt, modal = true, scaleBehind = true, style }: SheetProps & DialogProps & {
+    dialog?: boolean; action?: boolean; safeFocus?: React.RefObject<HostHandle | null>;
+  }) {
   useSyncExternalStore(watchSize, size, size);
   const env = useKit();
-  const layer = useOverlay({ open, onClose, modal, dismissable: modal });
+  const layer = useOverlay({ open, onClose, modal, dismissable: modal && dismissable, escape: alert || dismissable, initialFocus: safeFocus, duration: dialog || action ? 0.22 : undefined });
   const safe = useSafeInsets();
   const keyboard = useKeyboardHeight();
   const parent = useContext(Parent);
@@ -77,21 +98,25 @@ export function Sheet({ open, onClose, title, description, children, footer, sid
     return () => parent(-1);
   }, [layer.mounted, parent, scaleBehind]);
 
+  const [fields, count] = useState(0);
+  const register = useCallback((delta: number) => count(n => n + delta), []);
   const below = side === "bottom";
-  const middle = below && Math.min(env.width, env.height) >= 640;
-  const pad = keyboard || middle ? 0 : safe.bottom;
-  const available = Math.max(1, env.height - keyboard - safe.top);
-  const ceiling = Math.min(available, env.height * 0.92);
-  const span = Math.max(1, env.width - safe.left - safe.right);
-  const wide = below ? Math.min(640, span) : Math.max(1, Math.min(width, span - 40));
   const [initial, measure] = useState(0);
   const [headerHeight, sizeHeader] = useState(0);
   const [footerHeight, sizeFooter] = useState(0);
   const [bodyHeight, sizeBody] = useState(0);
   const fixed = headerHeight + (footer == null ? 0 : footerHeight);
   const measured = headerHeight > 0 && (footer == null || footerHeight > 0);
-  // Measure the parts separately so moving them outside the list never changes a fit stop.
+  // Measure the parts separately so pinning them never changes a fit stop.
   const content = measured && bodyHeight ? fixed + bodyHeight : initial;
+  const windowed = dialog && (env.width >= 640 || narrow === "window" ||
+    (!narrow && !fields && content <= env.height / 2));
+  const middle = windowed || below && Math.min(env.width, env.height) >= 640;
+  const pad = keyboard || middle ? 0 : safe.bottom;
+  const available = Math.max(1, env.height - keyboard - safe.top);
+  const ceiling = Math.max(1, Math.min(available - (windowed ? safe.bottom + 32 : 0), env.height * 0.92));
+  const span = Math.max(1, env.width - safe.left - safe.right);
+  const wide = windowed ? Math.max(1, Math.min(width, span - 24)) : below ? Math.min(640, span) : Math.max(1, Math.min(width, span - 40));
   const [index, select] = useState(0);
   const places = stops?.length ? stops : ["fit"] as const;
   if (places.some(n => n !== "fit" && (!Number.isFinite(n) || n <= 0)) ||
@@ -113,7 +138,7 @@ export function Sheet({ open, onClose, title, description, children, footer, sid
   const [dragging, hold] = useState(false);
   const [extent, draw] = useState(0);
   const [spring] = useState(() => new Spring(0, draw));
-  const instant = env.reducedMotion || typeof requestAnimationFrame !== "function";
+  const instant = windowed || env.reducedMotion || typeof requestAnimationFrame !== "function";
   useLayoutEffect(() => {
     if (!layer.mounted) {
       measure(0);
@@ -158,7 +183,7 @@ export function Sheet({ open, onClose, title, description, children, footer, sid
   }, [field, keyboard, open, env.height, viewport, pinned, pad, footer, footerHeight]);
 
   const drag = useDrag({
-    enabled: ready && open, singleTouch: true, axis: below ? "y" : "x",
+    enabled: ready && open && !windowed && dismissable, singleTouch: true, axis: below ? "y" : "x",
     onStart() {
       if (spring.moving) spring.stop();
       hand.current = begin(sorted, spring.value, below ? offset.current : 0, below ? Math.max(0, content + pad - max) : 0);
@@ -185,41 +210,123 @@ export function Sheet({ open, onClose, title, description, children, footer, sid
       }
     },
   });
-  const height = below ? Math.max(0, ready ? extent : ceiling) : available;
+  const height = windowed && ready ? target : below ? Math.max(0, ready ? extent : ceiling) : available;
   const bottom = keyboard + (middle ? (available - height) / 2 : 0);
   const position = below ? { left: safe.left + (span - wide) / 2 } : { [side]: wide === extent ? 0 : extent - wide };
   const header = <View onLayout={e => sizeHeader(e.nativeEvent.layout.height)}>
-    {below && <View style={paint(env, 0, grip)} />}
+    {below && !windowed && <View style={paint(env, 0, grip)} />}
     <View style={paint(env, 0, line, head)}>
-      <Heading ref={layer.title} style={paint(env, 0, grows)}>{title}</Heading>
-      <IconButton label="Close" onClick={layer.close}><CrossIcon /></IconButton>
+      <Heading ref={safeFocus ? undefined : layer.title} style={paint(env, 0, grows)}>{title}</Heading>
+      {dismissable && !action && <IconButton label="Close" onClick={layer.close}><CrossIcon /></IconButton>}
     </View>
   </View>;
   const buttons = footer != null && <View onLayout={e => sizeFooter(e.nativeEvent.layout.height)}
     style={paint(env, 0, actions)}>{words(footer)}</View>;
-  const contents = <View onLayout={needsPortalRoot && !pinned ? e => measure(e.nativeEvent.layout.height) : undefined}
-    style={needsPortalRoot && below ? { transform: [{ translateY: -weltOffset }] } : undefined}>
-    {!pinned && header}
-    <View onLayout={e => sizeBody(e.nativeEvent.layout.height)} style={paint(env, 0, body)}>
-      {words(description, true)}{words(children)}
-    </View>
-    {!pinned && buttons}
-  </View>;
+  const Surface = dialog && !needsPortalRoot ? Animated.View : View;
+  const value = layer.progress.animated;
+  const zoom = windowed && !env.reducedMotion && "interpolate" in value && typeof value.interpolate === "function"
+    ? { transform: [{ scale: value.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] } : null;
+  const enabled = !below || (!needsPortalRoot && !dragging && extent >= max);
+  const scrolling = {
+    ref: scroll, scrollEnabled: enabled, scrollEventThrottle: 16,
+    onScroll: (e: import("./host").ScrollEvent) => { if (!hand.current) offset.current = Math.max(0, e.nativeEvent.contentOffset.y); },
+  };
+  const shiftList = needsPortalRoot && below ? { transform: [{ translateY: -weltOffset }] } : undefined;
   return layer.draw(
     <Parent.Provider value={change}>
-      <View {...drag} role="dialog" accessibilityLabel={title} aria-hidden={!ready} pointerEvents={ready ? "auto" : "none"}
-        style={[paint(env, 0, surface, middle ? rounded : below && lower), style, position,
+      <Surface {...drag} role={alert ? "alertdialog" : "dialog"} accessibilityLabel={title} aria-hidden={!ready} pointerEvents={ready ? "auto" : "none"}
+        style={[paint(env, 0, surface, middle ? rounded : below && lower), style, position, zoom,
           { width: wide, height, bottom, paddingBottom: pad, opacity: ready ? 1 : 0 }, depth > 0 && !env.reducedMotion && behind]}>
-        <KeyboardContext.Provider value={reveal}>
-          {pinned && header}
-          <ScrollView ref={scroll} onLayout={e => resize(e.nativeEvent.layout.height)} style={paint(env, 0, grows)} keyboardShouldPersistTaps="handled"
-            scrollEnabled={!below || (!needsPortalRoot && !dragging && extent >= max)}
-            scrollEventThrottle={16} onScroll={e => { if (!hand.current) offset.current = Math.max(0, e.nativeEvent.contentOffset.y); }}
+        <PanelFields.Provider value={dialog ? register : null}><KeyboardContext.Provider value={reveal}>
+          {/* Keep both scroll views mounted so the focused field never changes parents. */}
+          <ScrollView {...(pinned ? { scrollEnabled: false } : scrolling)}
+            onLayout={e => resize(e.nativeEvent.layout.height)} style={paint(env, 0, grows)} keyboardShouldPersistTaps="handled"
             onContentSizeChange={(_, h) => { if (!pinned) measure(h); }}>
-            {contents}
+            <View onLayout={needsPortalRoot && !pinned ? e => measure(e.nativeEvent.layout.height) : undefined}
+              style={!pinned && shiftList}>
+              {header}
+              <ScrollView {...(pinned ? scrolling : { scrollEnabled: false })} keyboardShouldPersistTaps="handled"
+                style={pinned ? { height: Math.max(0, height - pad - fixed) } : { flexGrow: 0, flexShrink: 0 }}>
+                <View onLayout={e => sizeBody(e.nativeEvent.layout.height)} style={[paint(env, 0, body), pinned && shiftList]}>
+                  {words(description, true)}{words(children)}
+                </View>
+              </ScrollView>
+              {buttons}
+            </View>
           </ScrollView>
-          {pinned && buttons}
-        </KeyboardContext.Provider>
-      </View>
+        </KeyboardContext.Provider></PanelFields.Provider>
+      </Surface>
     </Parent.Provider>, modal ? paint(env, 0, scrim) : undefined);
+}
+
+export interface AlertDialogProps extends Pick<DialogProps, "open" | "onClose" | "title" | "style"> {
+  /** Consequences of the choice. */
+  readonly description: ReactNode;
+  /** Verb on the final action. */
+  readonly confirm: string;
+  /** Safe action label. */
+  readonly cancel?: string;
+  /** Mark the final action as destructive. */
+  readonly danger?: boolean;
+  /** Close when this operation succeeds. */
+  readonly onConfirm: () => Promise<unknown> | void;
+  /** Explain a failed operation. */
+  readonly failed?: (error: unknown) => string;
+}
+
+export function AlertDialog({ confirm, cancel = "Cancel", danger, onConfirm, failed, ...props }: AlertDialogProps) {
+  const safe = useRef<HostHandle>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, show] = useState<string | null>(null);
+  const pending = useRef<object | null>(null);
+  useLayoutEffect(() => {
+    pending.current = null;
+    setBusy(false);
+    show(null);
+    return () => { pending.current = null; };
+  }, [props.open]);
+  async function run() {
+    if (pending.current) return;
+    const request = {};
+    pending.current = request;
+    setBusy(true);
+    show(null);
+    try {
+      await onConfirm();
+      if (pending.current === request) props.onClose();
+    } catch (reason) {
+      if (pending.current === request) show(failed?.(reason) ?? "That did not work. Nothing has changed.");
+    } finally {
+      if (pending.current === request) {
+        pending.current = null;
+        setBusy(false);
+      }
+    }
+  }
+  return <Panel {...props} dialog alert safeFocus={safe} narrow="window" dismissable={false} width={420}
+    onClose={() => { if (!pending.current) props.onClose(); }}
+    footer={<>
+      <Button ref={safe} disabled={busy} onClick={props.onClose}>{cancel}</Button>
+      <Button variant={danger ? "danger" : "primary"} busy={busy} onClick={() => void run()}>{confirm}</Button>
+    </>}>
+    {error && <Text role="alert" tone="danger">{error}</Text>}
+  </Panel>;
+}
+
+export interface ActionSheetProps extends Pick<SheetProps, "open" | "onClose" | "title" | "description" | "style"> {
+  /** Actions in reading order. */
+  readonly items: readonly MenuItem[];
+  /** Separate dismissal label. */
+  readonly cancel?: string;
+}
+
+export function ActionSheet({ items, cancel = "Cancel", ...props }: ActionSheetProps) {
+  return <Panel {...props} action footer={<Button onClick={props.onClose}>{cancel}</Button>}>
+    {items.map((item, index) => {
+      if (item.type === "separator") return <View key={index} />;
+      if (item.type === "heading") return <Heading key={index}>{item.label}</Heading>;
+      return <Button key={index} variant={item.danger ? "danger" : "quiet"} icon={item.icon} disabled={!!item.disabled}
+        onClick={() => { item.onSelect?.(); if (!item.keepOpen) props.onClose(); }}>{item.label}</Button>;
+    })}
+  </Panel>;
 }

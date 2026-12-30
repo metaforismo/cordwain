@@ -12,7 +12,6 @@ function absent(name: string) {
 
 const messages: Record<string, string> = {
   Accordion: "Not built for the phone yet. Use a Button for each heading and show the open section.",
-  AlertDialog: "Not built for the phone yet. Use Alert.alert from react-native.",
   Breadcrumbs: "Phones have no place for it. Show the current title and a Back button.",
   Calendar: "Not built for the phone yet. Use a date input with a format hint.",
   Carousel: "Not built for the phone yet. Use a sideways ScrollArea.",
@@ -25,7 +24,6 @@ const messages: Record<string, string> = {
   DateField: "Not built for the phone yet. Use TextField and give the date format in hint.",
   DatePicker: "Not built for the phone yet. Use TextField and give the date format in hint.",
   DateRangePicker: "Not built for the phone yet. Use two TextField controls for the start and end dates.",
-  Dialog: "Not built for the phone yet. Use Modal from react-native with a Card inside.",
   DropZone: "Phones have no files to drop. Use a Button to open the app's file picker.",
   HoverCard: "Phones have no hover. Put the details in a Card below the item.",
   Image: "Not built for the phone yet. Use the image view from react-native.",
@@ -50,7 +48,6 @@ const messages: Record<string, string> = {
 };
 
 export const Accordion = /*#__PURE__*/ absent("Accordion");
-export const AlertDialog = /*#__PURE__*/ absent("AlertDialog");
 export const Breadcrumbs = /*#__PURE__*/ absent("Breadcrumbs");
 export const Calendar = /*#__PURE__*/ absent("Calendar");
 export const Carousel = /*#__PURE__*/ absent("Carousel");
@@ -63,7 +60,6 @@ export const DataTable = /*#__PURE__*/ absent("DataTable");
 export const DateField = /*#__PURE__*/ absent("DateField");
 export const DatePicker = /*#__PURE__*/ absent("DatePicker");
 export const DateRangePicker = /*#__PURE__*/ absent("DateRangePicker");
-export const Dialog = /*#__PURE__*/ absent("Dialog");
 export const DropZone = /*#__PURE__*/ absent("DropZone");
 export const HoverCard = /*#__PURE__*/ absent("HoverCard");
 export const Image = /*#__PURE__*/ absent("Image");

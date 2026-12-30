@@ -68,6 +68,16 @@ A bottom sheet starts at the first stop. Give a fraction of the available sheet 
 
 A standalone native Modal blocks background touches even with `modal={false}`, so wrap the app in a `PortalHost` for a nonmodal sheet. Supply safe insets through the surrounding measured `SafeArea` or the host. Welt reports keyboard height but cannot restore the previous keyboard or move screen reader focus, and has no system Back handler.
 
+## Dialog and AlertDialog
+
+Give `Dialog` an `open` flag, `onClose`, a `title` and optional `description` and `footer`. Below 640 points it becomes a sheet when a kit input is mounted or the content exceeds half the screen height. Set `narrow="window"` or `narrow="sheet"` to choose. The field tree stays mounted through rotation.
+
+Use `AlertDialog` for a question. Give it a description, a verb in `confirm` and an `onConfirm` that may return a promise. The cancel action receives initial accessibility focus. Outside taps do nothing. Set `danger` for destructive actions and `failed` to explain a rejection.
+
+## ActionSheet
+
+Pass `open`, `onClose`, `title` and an `items` array of actions with a label and an `onSelect` callback. The separate `cancel` action and a downward swipe dismiss the sheet.
+
 <!-- platforms:start -->
 ## Phone availability
 
@@ -76,7 +86,6 @@ Use `style` instead of `className` on phones.
 | Component | Phone | Instead |
 | --- | --- | --- |
 | `Accordion` | Not built for the phone yet. | Use a Button for each heading and show the open section. |
-| `AlertDialog` | Not built for the phone yet. | Use Alert.alert from react-native. |
 | `Breadcrumbs` | Phones have no place for it. | Show the current title and a Back button. |
 | `Calendar` | Not built for the phone yet. | Use a date input with a format hint. |
 | `Carousel` | Not built for the phone yet. | Use a sideways ScrollArea. |
@@ -89,7 +98,6 @@ Use `style` instead of `className` on phones.
 | `DateField` | Not built for the phone yet. | Use TextField and give the date format in hint. |
 | `DatePicker` | Not built for the phone yet. | Use TextField and give the date format in hint. |
 | `DateRangePicker` | Not built for the phone yet. | Use two TextField controls for the start and end dates. |
-| `Dialog` | Not built for the phone yet. | Use Modal from react-native with a Card inside. |
 | `DropZone` | Phones have no files to drop. | Use a Button to open the app's file picker. |
 | `HoverCard` | Phones have no hover. | Put the details in a Card below the item. |
 | `Image` | Not built for the phone yet. | Use the image view from react-native. |

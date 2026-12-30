@@ -47,6 +47,8 @@ for (const [name, marker] of Object.entries(controls)) {
   assert.ok(!button.text.includes(marker), `Button includes the ${name} table`);
 }
 await measure("Form");
+assert.ok((await measure("Dialog")).gzip <= 21853, "phone Dialog exceeds 21853 bytes gzip");
 const all = await measure("all");
+assert.ok(all.gzip <= 72000, "phone kit exceeds 72000 bytes gzip");
 assert.ok(!all.text.includes("has no field on the screen"), "development warning shipped");
 assert.ok(button.gzip <= 11450, "phone Button exceeds 11450 bytes gzip");
