@@ -2,7 +2,7 @@ import ts from "typescript";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { kit, platforms, standIns, type Gap } from "../../site/tools/platforms";
+import { kit, platforms, standIns, phoneTable, type Gap } from "../../site/tools/platforms";
 
 const root = resolve(import.meta.dir, "../..");
 const read = (file: string) => readFileSync(resolve(root, kit, file), "utf8");
@@ -64,4 +64,9 @@ test("the Dialog JSX diagnostic says not on the phone", () => {
 
 test("the phone exports use the current explanations", () => {
   expect(read("absent.ts") === standIns(missing), "Run npm run manifest").toBe(true);
+});
+
+test("the phone guide lists the current gaps", () => {
+  const guide = readFileSync(resolve(root, "docs/phone-kit.md"), "utf8");
+  expect(guide.slice(guide.indexOf("<!-- platforms:start -->")) === phoneTable(missing), "Run npm run manifest").toBe(true);
 });

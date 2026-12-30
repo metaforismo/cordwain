@@ -45,3 +45,64 @@ Write a test in `test/native/kit-*.test.tsx`. Import `./kit-setup` first. Load t
 Use `tree.act` to change the theme, direction, text scale and reduced motion. For controls, check the spoken role and state. Press once and count the calls. Repeat while disabled and busy. Unmount during motion. Run `bun test test/native`.
 
 Welt uses a view for modals and safe areas. Its loop stays still. It has no external link opener here. Mount a `PortalHost` to follow environment changes.
+
+<!-- platforms:start -->
+## Phone availability
+
+Use `style` instead of `className` on phones.
+
+| Component | Phone | Instead |
+| --- | --- | --- |
+| `Accordion` | Not built for the phone yet. | Use a Button for each heading and show the open section. |
+| `AlertDialog` | Not built for the phone yet. | Use Alert.alert from react-native. |
+| `Breadcrumbs` | Phones have no place for it. | Show the current title and a Back button. |
+| `Calendar` | Not built for the phone yet. | Use a date input with a format hint. |
+| `Carousel` | Not built for the phone yet. | Use a sideways ScrollArea. |
+| `Collapsible` | Not built for the phone yet. | Use a Button to show or hide the content. |
+| `ColorField` | Not built for the phone yet. | Use a TextField for the colour code. |
+| `Combobox` | Not built for the phone yet. | Use SearchField above a RadioGroup. |
+| `CommandPalette` | Not built for the phone yet. | Use a SearchField above a list of buttons. |
+| `ContextMenu` | Not built for the phone yet. | Put the actions in a ButtonGroup. |
+| `DataTable` | Not built for the phone yet. | Use FlatList from react-native with one Card per item. |
+| `DateField` | Not built for the phone yet. | Use TextField and give the date format in hint. |
+| `DatePicker` | Not built for the phone yet. | Use TextField and give the date format in hint. |
+| `DateRangePicker` | Not built for the phone yet. | Use two TextField controls for the start and end dates. |
+| `Dialog` | Not built for the phone yet. | Use Modal from react-native with a Card inside. |
+| `DropZone` | Phones have no files to drop. | Use a Button to open the app's file picker. |
+| `HoverCard` | Phones have no hover. | Put the details in a Card below the item. |
+| `Image` | Not built for the phone yet. | Use the image view from react-native. |
+| `List` | Not built for the phone yet. | Use FlatList from react-native. |
+| `Markdown` | Not built for the phone yet. | Write the content with Heading and Text. |
+| `Menu` | Not built for the phone yet. | Use a ButtonGroup for the available actions. |
+| `Menubar` | Phones have no place for it. | Use Toolbar for the main actions. |
+| `NavigationMenu` | Phones have no place for it. | Use Link for each destination. |
+| `Pagination` | Phones have no place for it. | Use a Button for each direction. |
+| `Popover` | Not built for the phone yet. | Show a Card below the trigger. |
+| `Select` | Not built for the phone yet. | Use RadioGroup, or Segmented for up to five options. |
+| `Sheet` | Not built for the phone yet. | Use Modal from react-native with a Card at the bottom. |
+| `Splitter` | Phones have no place for it. | Place the two sections in a Stack. |
+| `Stepper` | Not built for the phone yet. | Use Progress and show the current step in a Heading. |
+| `Table` | Not built for the phone yet. | Use FlatList from react-native with one Row per item. |
+| `Tabs` | Not built for the phone yet. | Use Segmented and show the chosen part. |
+| `TagField` | Not built for the phone yet. | Use TextField and show each tag in a Badge. |
+| `TimeField` | Not built for the phone yet. | Use TextField with a time format hint. |
+| `Toaster` | Not built for the phone yet. | Show a Text message with role set to status. |
+| `Tooltip` | Phones have no hover. | Use label, or write the hint below. |
+| `Tree` | Not built for the phone yet. | Use nested Stack views with a Button to expand each branch. |
+| `VirtualList` | Not built for the phone yet. | Use FlatList from react-native. |
+| `Area.name` | Native views do not submit HTML forms. | Keep the value in app state. |
+| `Button.form` | The host cannot submit an HTML form. | Call the action in onClick. |
+| `Checkbox.name` | Native views do not submit HTML forms. | Keep the value in app state. |
+| `Grid.as` | The host draws a native view. | Set role to describe the view. |
+| `IconButton.tooltip` | The phone kit has no tooltip overlay. | Use label and shortcut for spoken help. |
+| `Input.name` | Native views do not submit HTML forms. | Keep the value in app state. |
+| `InputOTP.name` | Native views do not submit HTML forms. | Keep the value in app state. |
+| `Link.rel` | The phone opens a URL without a browser opener. | Use external. |
+| `NumberField.name` | Native views do not submit HTML forms. | Keep the value in app state. |
+| `NumberField.pixelsPerStep` | There is no drag handle on phones. | Type or use the step buttons. |
+| `RadioGroup.name` | Native views do not submit HTML forms. | Keep the value in app state. |
+| `RangeSlider.name` | Native views do not submit HTML forms. | Keep the value in app state. |
+| `Slider.name` | Native views do not submit HTML forms. | Keep the value in app state. |
+| `Stack.as` | The host draws a native view. | Set role to describe the view. |
+| `Switch.name` | Native views do not submit HTML forms. | Keep the value in app state. |
+<!-- platforms:end -->

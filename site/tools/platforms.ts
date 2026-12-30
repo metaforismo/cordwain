@@ -47,9 +47,38 @@ ${entries.join("\n")}
 `;
 }
 
+const start = "<!-- platforms:start -->";
+const end = "<!-- platforms:end -->";
+
+export function phoneTable(missing: readonly Gap[]) {
+  const components = missing.filter(item => !item.prop);
+  const props = missing.filter(item => item.prop && item.prop !== "className");
+  return [
+    start,
+    "## Phone availability",
+    "",
+    "Use `style` instead of `className` on phones.",
+    "",
+    "| Component | Phone | Instead |",
+    "| --- | --- | --- |",
+    ...[...components, ...props].map(({ name, prop, reason, instead }) => {
+      const item = prop ? name + "." + prop : name;
+      return "| `" + item + "` | " + reason + " | " + instead + " |";
+    }),
+    end,
+    "",
+  ].join("\n");
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = process.cwd();
   const missing: Gap[] = JSON.parse(readFileSync(resolve(root, kit, "missing.json"), "utf8"));
+  const guide = resolve(root, "docs/phone-kit.md");
+  const content = readFileSync(guide, "utf8");
+  const from = content.indexOf(start);
+  const to = content.indexOf(end);
+  if (from < 0 || to < from) throw new Error("Missing platform markers in docs/phone-kit.md");
+  writeFileSync(guide, content.slice(0, from) + phoneTable(missing).trimEnd() + content.slice(to + end.length));
   writeFileSync(resolve(root, kit, "absent.ts"), standIns(missing));
   writeFileSync(resolve(root, kit, "manifest.json"), platforms(root).manifest);
 }
