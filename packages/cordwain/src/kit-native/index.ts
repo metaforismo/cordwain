@@ -25,3 +25,4 @@ export { ToggleGroup, type ToggleItem, type ToggleGroupProps } from "./toggle-gr
 export { Segmented, type Choice, type SegmentedProps } from "./segmented";
 export { Link, Anchor, LinkProvider, type LinkProps, type AnchorProps } from "./link";
 export { Toolbar, type ToolbarProps } from "./toolbar";
+export { Switch, type CheckProps } from "./switch";

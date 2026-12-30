@@ -130,6 +130,7 @@ export interface DragHandlers {
   readonly axis: "x" | "y";
   /** Takes the finger already when it comes down, as a slider does. */
   readonly immediate?: boolean;
+  readonly canYield?: () => boolean;
   /** Where it came down, inside the view. */
   onStart(at: { readonly x: number; readonly y: number }): void;
   onMove(move: { readonly dx: number; readonly dy: number }): void;

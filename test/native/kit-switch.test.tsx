@@ -1,0 +1,32 @@
+import "./kit-setup";
+import { expect, test } from "bun:test";
+import { h, render, one, setup, styleOf, press, call, all, layout, byType, textOf } from "./kit-utils";
+import { updateNativeEnv } from "../../packages/cordwain/src/native";
+import { actionCases } from "./kit-action-cases";
+import { gesture } from "./kit-gesture";
+const kit = await import("../../packages/cordwain/src/kit-native");
+setup();
+const { Switch } = kit;
+actionCases((p, fire) => h(Switch, { ...p, checked: false, onChange: fire }, "Alerts"), "switch", "Alerts", true);
+function sample(checked = false) {
+  const changes: boolean[] = [];
+  const tree = render(h(Switch, { checked, onChange: v => changes.push(v), hint: "Daily" }, "Alerts"));
+  const drag = gesture(tree);
+  return { tree, changes, drag, track: () => styleOf(byType(tree,"View").at(-2)!), thumb: () => styleOf(byType(tree,"View").at(-1)!) };
+}
+test("custom track", () => expect(sample().track()).toMatchObject({ width: 51, height: 31, borderRadius: 999 }));
+test("thumb diameter", () => expect(sample().thumb().width).toBe(27));
+test("off uses control", () => expect(sample().track().backgroundColor).toBe("#ebe6e8"));
+test("on uses accent", () => expect(sample(true).track().backgroundColor).toBe("#531c26"));
+test("checked state", () => expect(one(sample(true).tree,"switch").props.accessibilityState).toMatchObject({ checked: true }));
+test("hint", () => expect(textOf(sample().tree.toJSON())).toContain("Daily"));
+test("widens immediately on grant", () => { const s = sample(); s.drag.start(); expect(s.thumb().width).toBe(31); });
+test("follows finger", () => { const s = sample(); s.drag.start(); s.drag.move(7); expect(s.thumb().start).toBe(9); });
+test("clamps", () => { const s = sample(); s.drag.start(); s.drag.move(60); expect(s.thumb().start).toBe(18); });
+test("no change during drag", () => { const s = sample(); s.drag.start(); s.drag.move(15); expect(s.changes).toEqual([]); });
+test("beyond middle", () => { const s = sample(); s.drag.start(); s.drag.move(11); s.drag.end(11); expect(s.changes).toEqual([true]); });
+test("before middle", () => { const s = sample(); s.drag.start(); s.drag.move(9); s.drag.end(9); expect(s.changes).toEqual([]); });
+test("yields to scroll", () => { const s = sample(); s.drag.start(); s.drag.move(4,11); expect(s.drag.yield()).toBe(true); });
+test("horizontal drag keeps control", () => { const s = sample(); s.drag.start(); s.drag.move(11,4); expect(s.drag.yield()).toBe(false); });
+test("scroll never toggles", () => { const s = sample(); s.drag.start(); s.drag.move(4,11); s.drag.end(15,20); expect(s.changes).toEqual([]); });
+test("unmount during drag", () => { const s = sample(); s.drag.start(); expect(() => s.tree.unmount()).not.toThrow(); });

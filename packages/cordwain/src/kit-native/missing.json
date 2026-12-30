@@ -9,5 +9,7 @@
   {"name": "Segmented", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
   {"name": "Link", "prop": "rel", "reason": "The phone opens a URL without a browser opener.", "instead": "Use external."},
   {"name": "Link", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
-  {"name": "Toolbar", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."}
+  {"name": "Toolbar", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
+  {"name": "Switch", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style."},
+  {"name": "Switch", "prop": "name", "reason": "Native views do not submit HTML forms.", "instead": "Keep the value in app state."}
 ]

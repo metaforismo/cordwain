@@ -44,6 +44,7 @@ export function useDrag(drag: DragHandlers): object {
       latest.current.onEnd({ dx: g.dx, dy: g.dy, vx: g.vx, vy: g.vy, cancelled });
     return PanResponder.create({
       onStartShouldSetPanResponder: () => latest.current.enabled && Boolean(latest.current.immediate),
+      onStartShouldSetPanResponderCapture: () => latest.current.enabled && Boolean(latest.current.immediate),
       onMoveShouldSetPanResponder: wants,
       // A press underneath gives way once the finger is clearly dragging.
       onMoveShouldSetPanResponderCapture: wants,
@@ -51,7 +52,7 @@ export function useDrag(drag: DragHandlers): object {
       onPanResponderMove: (_, g) => latest.current.onMove({ dx: g.dx, dy: g.dy }),
       onPanResponderRelease: end(false),
       onPanResponderTerminate: end(true),
-      onPanResponderTerminationRequest: () => false,
+      onPanResponderTerminationRequest: () => latest.current.canYield?.() ?? false,
     }).panHandlers;
   }, []);
 }
