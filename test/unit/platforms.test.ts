@@ -1,12 +1,12 @@
+import ts from "typescript";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { kit, platforms } from "../../site/tools/platforms";
+import { kit, platforms, standIns, type Gap } from "../../site/tools/platforms";
 
 const root = resolve(import.meta.dir, "../..");
 const read = (file: string) => readFileSync(resolve(root, kit, file), "utf8");
 const { manifest, rows, attributes, phone } = platforms(root);
-interface Gap { name: string; prop?: string; reason: string; instead: string }
 const missing: Gap[] = JSON.parse(read("missing.json"));
 const key = ({ name, prop }: Pick<Gap, "name" | "prop">) => prop === undefined ? name : name + "." + prop;
 const keys = new Set(missing.map(key));
@@ -45,4 +45,23 @@ test("each reason and alternative is a sentence about available parts", () => {
       }
     }
   }
+});
+
+test("the Dialog JSX diagnostic says not on the phone", () => {
+  const file = resolve(root, "test/unit/types.tsx");
+  const config = ts.readConfigFile(resolve(root, "tsconfig.json"), ts.sys.readFile).config;
+  const { options } = ts.parseJsonConfigFileContent({ ...config, files: [file], include: [] }, ts.sys, root);
+  const host = ts.createCompilerHost(options);
+  const source = host.readFile(file)!.replace("// @ts-expect-error Dialog is not on the phone.", "");
+  const readFile = host.readFile;
+  host.readFile = path => path === file ? source : readFile(path);
+  const program = ts.createProgram([file], options, host);
+  const diagnostics = program.getSemanticDiagnostics(program.getSourceFile(file));
+  const tag = source.indexOf("<PhoneDialog open");
+  expect(diagnostics.some(d => d.start !== undefined && d.start >= tag &&
+    ts.flattenDiagnosticMessageText(d.messageText, " ").includes("not on the phone"))).toBe(true);
+});
+
+test("the phone exports use the current explanations", () => {
+  expect(read("absent.ts") === standIns(missing), "Run npm run manifest").toBe(true);
 });

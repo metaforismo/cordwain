@@ -63,6 +63,7 @@ export function readParts(root: string, entry = "packages/cordwain/src/component
   for (const exported of checker.getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(entry)!)!)) {
     const symbol = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
     const at = symbol.valueDeclaration;
+    if (at?.getSourceFile().fileName === resolve(own, "kit-native/absent.ts")) continue;
     if (!at || !/^[A-Z]/.test(exported.name) || /.Icon$/.test(exported.name)) continue;
     const call = checker.getTypeOfSymbolAtLocation(symbol, at).getCallSignatures()[0];
     if (!call) continue;

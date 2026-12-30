@@ -11,3 +11,7 @@ export const e = style({ bg: { default: "accent", hoover: "ink" } });
 export const f = style({ w: "12" });
 // @ts-expect-error wrong keyword
 export const g = style({ display: "flexx" });
+
+import { Dialog as PhoneDialog } from "../../packages/cordwain/src/kit-native";
+// @ts-expect-error Dialog is not on the phone.
+export const unavailableDialog = <PhoneDialog open />;
