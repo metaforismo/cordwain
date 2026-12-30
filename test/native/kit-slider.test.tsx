@@ -1,0 +1,36 @@
+import "./kit-setup";
+import { expect, test } from "bun:test";
+import { h, render, one, setup, styleOf, press, call, all, layout, byType, textOf } from "./kit-utils";
+import { updateNativeEnv } from "../../packages/cordwain/src/native";
+import { actionCases } from "./kit-action-cases";
+import { gesture } from "./kit-gesture";
+const kit = await import("../../packages/cordwain/src/kit-native");
+setup();
+const { Slider } = kit;
+function sample(props = {}) {
+  const values: number[] = [], commits: number[] = [];
+  const tree = render(h(Slider, { label: "Volume", value: 0.2, min: 0, max: 1, step: 0.1, format: v => v + " x", marks: [0.5], ...props, onChange: v => values.push(v), onCommit: v => commits.push(v) }));
+  const node = () => one(tree,"slider","Volume");
+  layout(tree,node(),128);
+  const drag = gesture(tree);
+  const adjust = (actionName: string) => tree.act(() => void call(node(),"onAccessibilityAction",{ nativeEvent: { actionName } }));
+  return { tree, node, values, commits, drag, adjust };
+}
+test("accessible value", () => expect(sample().node().props.accessibilityValue).toEqual({ min: 0, max: 1, now: 0.2, text: "0.2 x" }));
+test("target", () => expect(styleOf(sample().node())).toMatchObject({ minWidth: 60, minHeight: 44 }));
+test("track press jumps immediately", () => { const s = sample(); s.drag.start(85); expect(s.values).toEqual([0.7]); });
+test("step during drag", () => { const s = sample(); s.drag.start(34); s.drag.move(14); s.drag.move(27); expect(s.values).toEqual([0.3,0.5]); });
+test("clamps below min", () => { const s = sample(); s.drag.start(-5); expect(s.values).toEqual([0]); });
+test("clamps at last step", () => { const s = sample({ max: 0.96 }); s.drag.start(150); expect(s.values).toEqual([0.9]); });
+test("rtl right means less", () => { updateNativeEnv({ rtl: true }); const s = sample(); s.drag.start(104); expect(s.values).toEqual([0.1]); });
+test("increment", () => { const s = sample(); s.adjust("increment"); expect(s.values).toEqual([0.3]); });
+test("decrement", () => { const s = sample(); s.adjust("decrement"); expect(s.values).toEqual([0.1]); });
+test("duplicate moves suppressed", () => { const s = sample(); s.drag.start(44); s.drag.move(1); s.drag.end(1); expect(s.values).toEqual([0.3]); });
+test("commits once", () => { const s = sample(); s.drag.start(44); s.drag.move(10); s.drag.end(10); expect(s.commits).toEqual([0.4]); });
+test("disabled", () => { const s = sample({ disabled: true }); s.adjust("increment"); expect(s.values).toEqual([]); });
+test("busy", () => { const s = sample({ busy: true }); s.adjust("increment"); expect(s.values).toEqual([]); });
+test("busy spoken", () => expect(sample({ busy: true }).node().props.accessibilityState).toMatchObject({busy:true}));
+test("theme", () => { const s = sample(); const ink = () => styleOf(byType(s.tree,"Text")[0]!).color; const before = ink(); s.tree.act(() => void updateNativeEnv({ scheme: "dark" })); expect(ink()).not.toBe(before); });
+test("format at 200 percent", () => { updateNativeEnv({fontScale:2}); expect(textOf(sample().tree.toJSON())).toBe("0.2 x"); });
+test("reduced motion jumps", () => { updateNativeEnv({reducedMotion:true}); const s=sample(); s.drag.start(84); expect(s.values).toEqual([0.7]); });
+test("unmount during drag", () => { const s=sample(); s.drag.start(34); expect(() => s.tree.unmount()).not.toThrow(); });

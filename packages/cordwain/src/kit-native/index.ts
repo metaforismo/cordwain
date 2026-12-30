@@ -28,3 +28,4 @@ export { Toolbar, type ToolbarProps } from "./toolbar";
 export { Switch, type CheckProps } from "./switch";
 export { Checkbox, type CheckboxProps } from "./checkbox";
 export { RadioGroup, type RadioGroupProps, type RadioOption } from "./radio-group";
+export { Slider, type SliderProps } from "./slider";

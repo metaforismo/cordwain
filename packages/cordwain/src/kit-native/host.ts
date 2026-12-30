@@ -28,6 +28,7 @@ export interface HostProps {
   readonly accessibilityLabel?: string | undefined;
   readonly accessibilityHint?: string | undefined;
   readonly accessibilityState?: { readonly disabled?: boolean; readonly selected?: boolean; readonly checked?: boolean | "mixed"; readonly busy?: boolean; readonly expanded?: boolean } | undefined;
+  readonly accessibilityValue?: { readonly min: number; readonly max: number; readonly now: number; readonly text: string };
   readonly accessibilityActions?: readonly { readonly name: string; readonly label?: string }[] | undefined;
   readonly onAccessibilityAction?: ((event: ActionEvent) => void) | undefined;
   readonly accessibilityElementsHidden?: boolean | undefined;
