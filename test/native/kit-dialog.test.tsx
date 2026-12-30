@@ -16,6 +16,9 @@ for (const hosted of [false, true]) {
     measure(220);
     expect(panel().bottom).toBe(290);
     expect(panel().width).toBe(366);
+    // The close sign is level with the first line of the title: 20 + 26 / 2.
+    const close = styleOf(one(tree, "button", "Close"));
+    expect(20 + Number(close.marginTop) + Number(close.minHeight) / 2).toBe(33);
     measure(480);
     expect(panel().bottom).toBe(0);
     tree.act(() => updateNativeEnv({ width: 820, scheme: "dark", rtl: true, fontScale: 2 }));

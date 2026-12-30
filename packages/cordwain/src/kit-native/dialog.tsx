@@ -237,7 +237,9 @@ function Panel({ search, groups, dialog = false, narrow, dismissable = true, ale
     {below && !windowed && <View style={paint(env, 0, grip)} />}
     <View style={[paint(env, 0, line, head), windowed && { paddingTop: 20, alignItems: "flex-start" }]}>
       <Heading ref={safeFocus ? undefined : layer.title} style={paint(env, 0, grows)}>{title}</Heading>
-      {dismissable && !action && <IconButton label="Close" onClick={layer.close}><CrossIcon /></IconButton>}
+      {dismissable && !action && <IconButton label="Close" onClick={layer.close}
+        // The sign stands beside the first line of the title: the button is 44 high, the line 26.
+        style={windowed ? { marginTop: -9 * Math.max(1, env.fontScale) } : undefined}><CrossIcon /></IconButton>}
     </View>
     {search}
   </View>;
