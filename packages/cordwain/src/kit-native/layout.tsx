@@ -1,3 +1,4 @@
+import { Viewport } from "./visibility";
 import { Children, useState, type ReactNode } from "react";
 import { baseStyle } from "../style";
 import { ScrollView, View } from "#platform";
@@ -101,6 +102,7 @@ const atEnd = baseStyle({ position: "absolute", top: 0, bottom: 0, end: 0, w: 1,
 /** Scrolls as the system does. A line at an edge says that there is more behind it. */
 export function ScrollArea({ label, sideways = false, children, style, onScroll, ...rest }: ScrollAreaProps): ReactNode {
   const env = useKit();
+  const [listeners] = useState(() => new Set<(event: ScrollEvent) => void>());
   const [more, setMore] = useState({ before: false, after: false });
   const look = (e: ScrollEvent) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
@@ -108,12 +110,13 @@ export function ScrollArea({ label, sideways = false, children, style, onScroll,
     const most = sideways ? contentSize.width - layoutMeasurement.width : contentSize.height - layoutMeasurement.height;
     const next = { before: at > 1, after: at < most - 1 };
     if (next.before !== more.before || next.after !== more.after) setMore(next);
+    for (const listener of listeners) listener(e);
     onScroll?.(e);
   };
   return (
     <View style={[paint(env, 0, frame), style]} role={label ? "region" : undefined} aria-label={label}>
       <ScrollView {...rest} horizontal={sideways} keyboardShouldPersistTaps="handled" scrollEventThrottle={32} onScroll={look}>
-        {children}
+        <Viewport.Provider value={listeners}>{children}</Viewport.Provider>
       </ScrollView>
       {more.before && <View pointerEvents="none" style={paint(env, 0, sideways ? atStart : atTop)} />}
       {more.after && <View pointerEvents="none" style={paint(env, 0, sideways ? atEnd : atBottom)} />}
