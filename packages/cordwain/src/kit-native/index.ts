@@ -33,3 +33,4 @@ export { RangeSlider, type RangeSliderProps, type Pair } from "./range-slider";
 export { Input, type InputProps } from "./input";
 export { InputGroup, type InputGroupProps } from "./input-group";
 export { Label, type LabelProps } from "./label";
+export { Area, type AreaProps } from "./area";
