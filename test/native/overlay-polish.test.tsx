@@ -43,3 +43,16 @@ function verifyFit(alert: boolean) {
   checkFit(render(element), false, alert);
 }
 for (const alert of [false, true]) test("exact dialog content and title inset " + alert, () => verifyFit(alert));
+import { act } from "react";
+test("expand the stack and keep errors until explicitly closed", async () => {
+  const tree = render(h(Toaster));
+  try {
+    tree.act(() => {
+      toast("Failure", { kind: "error", duration: 1 });
+      for (const word of ["A","B","C"]) toast(word, { duration: Infinity });
+    });
+    press(tree, one(tree, "button", "Show all notifications"));
+    await act(async () => { await Bun.sleep(30); });
+    expect(one(tree, "alert", "Failure")).toBeDefined();
+  } finally { tree.act(() => closeToast()); }
+});
