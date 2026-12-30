@@ -15,3 +15,9 @@ test("search uses the trigger placeholder, clears and keeps the selected label l
   press(tree, one(tree, "button", "Clear search"));
   expect(input().props.value).toBe("");
 });
+const trigger = (props: object) => h(Button, props, "Options");
+test("menu reserves a leading check column and places icons last", () => {
+  const tree = render(h(Menu, { open: true, trigger, items: [{ label: "Track", checked: false }, { label: "Delete", icon: h(Button, {}, "Icon"), danger: true }] }));
+  expect(textOf(one(tree, "menuitem", "Delete"))).toBe("DeleteIcon");
+  expect(one(tree, "menuitemcheckbox").children.length).toBe(2);
+});

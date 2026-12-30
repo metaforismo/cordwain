@@ -6,7 +6,8 @@ import type { Box, Placement } from "../logic/position";
 import { baseStyle } from "../style";
 import { Sheet } from "./dialog";
 import type { FingerEvent, HostHandle, LayoutEvent, StyleInput } from "./host";
-import { paint, useKit } from "./kit";
+import { CheckIcon, Ink } from "./icons";
+import { colorOf, paint, useKit } from "./kit";
 import { grows } from "./look";
 import { menuPlace } from "./menu-place";
 import { useOverlay } from "./overlay";
@@ -14,11 +15,14 @@ import { Pressable, type PressableProps } from "./pressable";
 import { useSafeInsets } from "./safe-area";
 import { Text } from "./text";
 
-const panel = baseStyle({ position: "absolute", bg: "overlay", r: "lg", shadow: "dialog", border: "line-strong", p: 6 });
+const panel = baseStyle({ position: "absolute", bg: "overlay", r: "lg", shadow: "dialog", border: "line-strong", py: 6 });
 const touchSize = { minHeight: 44 };
-const row = baseStyle({ flexDirection: "row", alignItems: "center", gap: 8, px: 10, py: 6, r: "md" });
+const row = baseStyle({ flexDirection: "row", alignItems: "center", gap: 12, px: 16, py: 6 });
 const highlight = baseStyle({ bg: "control" });
-const separator = baseStyle({ h: 1, bg: "line", my: 5 });
+const separator = baseStyle({ bg: "line" });
+const danger = baseStyle({ color: "danger" });
+const shade = baseStyle({ bg: "scrim" });
+const lift = baseStyle({ position: "absolute", shadow: "dialog" });
 const inset = baseStyle({ p: 10 });
 const watch = (notify: () => void) => nativeEnvStore.subscribeMask(DEP_SIZE, notify);
 const size = () => nativeEnvStore.signatureFor(DEP_SIZE);
@@ -64,29 +68,35 @@ function useAnchor(props: AnchorProps, hold = false) {
 }
 
 type Anchor = ReturnType<typeof useAnchor>;
-function Floating({ anchor, children, role, label, style }: {
-  anchor: Anchor; children: ReactNode; role: string; label?: string | undefined; style?: StyleInput;
+function Floating({ anchor, children, role, label, style, target }: {
+  anchor: Anchor; target?: Trigger | undefined; children: ReactNode; role: string; label?: string | undefined; style?: StyleInput;
 }) {
   const { env, open, close, box, ref, placement } = anchor;
   const safe = useSafeInsets();
   const keyboard = useKeyboardHeight();
-  const layer = useOverlay({ open, onClose: close, trigger: ref, duration: 0.16, modal: role !== "tooltip" });
+  const layer = useOverlay({ open, onClose: close, trigger: ref, duration: target ? 0.18 : 0.16, modal: role !== "tooltip" });
   const [height, resize] = useState(0);
   useLayoutEffect(() => { if (!layer.mounted) resize(0); }, [layer.mounted]);
   const view = { left: safe.left, top: safe.top, width: env.width - safe.left - safe.right,
     height: env.height - safe.top - Math.max(safe.bottom, keyboard) };
-  const rect = menuPlace(box ?? view, { width: role === "tooltip" ? 220 : 280, height }, view, placement ?? {}, env.rtl);
+  const rect = menuPlace(box ?? view, { width: role === "tooltip" ? 220 : 280, height }, view, target && box ? { side: box.top - view.top > view.top + view.height - box.top - box.height ? "top" : "bottom" } : placement ?? {}, env.rtl);
   const { top, left, width, maxHeight, transformOrigin } = rect;
   const ready = !!box && height > 0;
   const value = layer.progress.animated;
   const zoom = !env.reducedMotion && "interpolate" in value && typeof value.interpolate === "function"
     ? { transformOrigin, transform: [{ scale: value.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] } : null;
   const Surface = needsPortalRoot ? View : Animated.View;
-  return layer.draw(<Surface role={role} accessibilityLabel={label} aria-hidden={!ready} pointerEvents={ready ? "auto" : "none"}
+  const scale = !env.reducedMotion && "interpolate" in value && typeof value.interpolate === "function"
+    ? { transform: [{ scale: value.interpolate({ inputRange: [0, 1], outputRange: [1, 1.03] }) }] } : null;
+  return layer.draw(<>
+    {target && box && <Surface pointerEvents="none" aria-hidden style={[paint(env, 0, lift), box, scale]}>
+      {target({})}
+    </Surface>}
+    <Surface role={role} accessibilityLabel={label} aria-hidden={!ready} pointerEvents={ready ? "auto" : "none"}
     onLayout={e => resize(e.nativeEvent.layout.height)}
     style={[paint(env, 0, panel), style, { top, left, width, maxHeight, opacity: ready ? 1 : 0 }, zoom]}>
     <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }}>{children}</ScrollView>
-  </Surface>);
+  </Surface></>, target ? paint(env, 0, shade) : undefined);
 }
 
 export interface MenuProps extends AnchorProps {
@@ -115,6 +125,7 @@ export function Commands(props: MenuProps & { option?: (i: number, choose: () =>
   const { env, open, close } = anchor;
   const [pages, push] = useState<readonly (readonly MenuItem[])[]>([]);
   const items = pages.at(-1) ?? props.items;
+  const checks = items.some(item => item.type !== "heading" && item.type !== "separator" && (item.radio || item.checked !== undefined));
   const rows = useRef(new Map<number, HostHandle>());
   const bounds = useRef(new Map<number, Box>());
   const [active, mark] = useState(-1);
@@ -142,9 +153,15 @@ export function Commands(props: MenuProps & { option?: (i: number, choose: () =>
   function locate({ nativeEvent: { pageX, pageY } }: FingerEvent, release: boolean) {
     const id = ++generation.current;
     mark(-1);
+    let pending = rows.current.size;
     for (const [index, node] of rows.current) {
       const hit = (x: number, y: number, w: number, h: number) => {
-        if (generation.current !== id || pageX < x || pageY < y || pageX >= x + w || pageY >= y + h) return;
+        if (generation.current !== id) return;
+        pending--;
+        if (pageX < x || pageY < y || pageX >= x + w || pageY >= y + h) {
+          if (!pending && release && props.context) close();
+          return;
+        }
         generation.current++;
         if (release) choose.current(index);
         else mark(index);
@@ -154,20 +171,22 @@ export function Commands(props: MenuProps & { option?: (i: number, choose: () =>
       else node.measureInWindow?.(hit);
     }
   }
+  const latest = useRef(locate);
+  useLayoutEffect(() => { latest.current = locate; });
   const handlers = {
     ...anchor.trigger, onLongPress: anchor.show,
-    onTouchMove(e: FingerEvent) { if (rows.current.size) { sliding.current = true; locate(e, false); } },
-    onTouchEnd(e: FingerEvent) { if (sliding.current) locate(e, true); sliding.current = false; },
+    onTouchMove(e: FingerEvent) { if (rows.current.size) { sliding.current = true; latest.current(e, false); } },
+    onTouchEnd(e: FingerEvent) { if (sliding.current || props.context && rows.current.size) latest.current(e, true); sliding.current = false; },
     onTouchCancel() { sliding.current = false; generation.current++; mark(-1); },
   };
   return <>
     {props.trigger(handlers)}
-    <Floating anchor={anchor} role="menu" label={props.label} style={props.option && { paddingHorizontal: 0 }}>
+    <Floating anchor={anchor} role="menu" label={props.label} target={props.context ? props.trigger : undefined}>
       {props.preview}
       {pages.length > 0 && <Pressable style={[paint(env, 0, row), touchSize]} onClick={() => push(pages.slice(0, -1))}><Text>Back</Text></Pressable>}
       {items.map((item, index) => {
         if (props.option) return props.option(index, () => select(index));
-        if (item.type === "separator") return <View key={index} style={paint(env, 0, separator)} />;
+        if (item.type === "separator") return <View key={index} style={[paint(env, 0, separator), { height: 0.5 }]} />;
         if (item.type === "heading") return <Text key={index} text="caption" style={paint(env, 0, inset)}>{item.label}</Text>;
         return <Pressable key={index} role={item.radio ? "menuitemradio" : item.checked !== undefined ? "menuitemcheckbox" : "menuitem"}
           onLayout={() => measureRow(index)}
@@ -175,11 +194,12 @@ export function Commands(props: MenuProps & { option?: (i: number, choose: () =>
           accessibilityLabel={item.label} accessibilityState={{ disabled: !!item.disabled, checked: item.checked }}
           disabled={item.disabled} onClick={() => select(index)}
           style={({ pressed }) => [paint(env, 0, row, (pressed || index === active) && highlight), touchSize]}>
-          {item.checked && <Text>✓</Text>}{item.icon}
+          {checks && <View style={{ width: 24 }}>{item.checked && <CheckIcon />}</View>}
           <View style={paint(env, 0, grows)}>
             <Text tone={item.disabled ? "tertiary" : item.danger ? "danger" : "ink"}>{item.label}</Text>
             {item.hint && <Text text="caption" tone="secondary">{item.hint}</Text>}
           </View>
+          {item.icon != null && <Ink.Provider value={item.danger ? colorOf(env, danger) : undefined}>{item.icon}</Ink.Provider>}
           {item.items && <Text>{env.rtl ? "‹" : "›"}</Text>}
         </Pressable>;
       })}
