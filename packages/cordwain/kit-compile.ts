@@ -30,7 +30,8 @@ const unused = new Set(["o", "deps", "keys"]);
 const lean = (key: string, value: unknown) => (unused.has(key) || (key === "r" && typeof value === "string") ? undefined : value);
 
 export function compileKit(code: string, file: string, wasmPath?: string): string | null {
-  if (!/\bbaseStyle\s*\(/.test(code)) return null;
+  code = code.replace(/= createContext\b/g, "= /* @__PURE__ */ createContext");
+  if (!/\bbaseStyle\s*\(/.test(code)) return code;
   const result = getWasmCompiler(wasmPath).compile({ file, code, config: touchConfig(defaultConfig), sources: ["../style"], target: "native", emitCode: true });
   if (result.problems.length) throw new Error(formatDiagnostics(file, code, result.problems));
   const out = result.code;
@@ -43,11 +44,13 @@ export function compileKit(code: string, file: string, wasmPath?: string): strin
   const table = JSON.stringify(JSON.parse(out.slice(from, to + 1)), lean);
   const dynamic = /"slots":|"k":"(fluid|vp|font)"/.exec(table);
   if (dynamic) throw new Error(`${file}: the phone kit has no reader for ${dynamic[0]}.`);
-  return (out.slice(0, from) + table + out.slice(to + 1))
-    .replace(/import \{[^}]*\} from "cordwain\/native";/, 'import { createTable as __cwTable, resolveProps as __cwProps } from "./compiled";')
+  // A property read on a shared table can keep every unused style alive in a consumer bundle.
+  const entries: Record<string, object> = JSON.parse(table);
+  const constants = Object.entries(entries).map(([key, entry]) =>
+    `const __cw_${key} = { __cw: ${JSON.stringify(entry)} };`
+  ).join("\n");
+  const prefix = out.slice(0, from).replace(/import \{[^}]*\} from "cordwain\/native";/, "");
+  return (prefix.replace(/const __cw = __cwTable\($/, () => constants) + out.slice(to + 2))
     .replace(/import \{ baseStyle \} from "\.\.\/style";\n?/, "")
-    // What is the same in every theme is written as a ready object; the reader wants the entry itself.
-    .replace(/\b__cw\.(\w+)\.p\b/g, "__cwProps(__cw.$1)")
-    // So that a bundler drops the tables of the components an app does not use.
-    .replace(/\b__cw(Table|Props)\(/g, "/* @__PURE__ */ __cw$1(");
+    .replace(/__cwProps\(__cw\.(t\d+)(?:, null)?\)|\b__cw\.(t\d+)\.p\b/g, (_, call, prop) => "__cw_" + (call ?? prop));
 }
