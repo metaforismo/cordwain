@@ -144,3 +144,12 @@ for (const portal of [false, true]) {
     expect(height()).toBe(552);
   });
 }
+
+import { checkSheetLayout } from "./sheet-layout";
+for (const portal of [false, true]) for (const large of [false, true]) {
+  test((portal ? "portal" : "modal") + (large ? " scrolls oversized actions" : " pins actions at half height"), () => {
+    updateNativeEnv({ reducedMotion: true, fontScale: large ? 2 : 1 });
+    const sheet = h(Sheet, { open: true, title: "Departure", stops: [320], footer: "Save", onClose() {} }, "Train");
+    checkSheetLayout(render(portal ? h(PortalHost, { children: sheet }) : sheet), false, large);
+  });
+}

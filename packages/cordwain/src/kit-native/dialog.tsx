@@ -84,7 +84,14 @@ export function Sheet({ open, onClose, title, description, children, footer, sid
   const ceiling = Math.min(available, env.height * 0.92);
   const span = Math.max(1, env.width - safe.left - safe.right);
   const wide = below ? Math.min(640, span) : Math.max(1, Math.min(width, span - 40));
-  const [content, measure] = useState(0);
+  const [initial, measure] = useState(0);
+  const [headerHeight, sizeHeader] = useState(0);
+  const [footerHeight, sizeFooter] = useState(0);
+  const [bodyHeight, sizeBody] = useState(0);
+  const fixed = headerHeight + (footer == null ? 0 : footerHeight);
+  const measured = headerHeight > 0 && (footer == null || footerHeight > 0);
+  // Measure the parts separately so moving them outside the list never changes a fit stop.
+  const content = measured && bodyHeight ? fixed + bodyHeight : initial;
   const [index, select] = useState(0);
   const places = stops?.length ? stops : ["fit"] as const;
   if (places.some(n => n !== "fit" && (!Number.isFinite(n) || n <= 0)) ||
@@ -97,6 +104,7 @@ export function Sheet({ open, onClose, title, description, children, footer, sid
   const current = below ? at ?? Math.min(index, heights.length - 1) : 0;
   const target = heights[current]!;
   const sign = (side === "end") !== env.rtl ? 1 : -1;
+  const pinned = measured && fixed <= (below ? target : available) / 2;
   const scroll = useRef<HostHandle>(null);
   const offset = useRef(0);
   const [viewport, resize] = useState(0);
@@ -109,6 +117,9 @@ export function Sheet({ open, onClose, title, description, children, footer, sid
   useLayoutEffect(() => {
     if (!layer.mounted) {
       measure(0);
+      sizeHeader(0);
+      sizeFooter(0);
+      sizeBody(0);
       select(0);
       offset.current = 0;
       shift(0);
@@ -140,11 +151,11 @@ export function Sheet({ open, onClose, title, description, children, footer, sid
     if (!keyboard || !field || !open) return;
     let live = true;
     field.measureInWindow?.((_, y, __, h) => {
-      const covered = y + h + 12 - (env.height - keyboard);
+      const covered = y + h + 12 - (env.height - keyboard - pad - (pinned && footer != null ? footerHeight : 0));
       if (live && covered > 0) scrollTo(offset.current + covered);
     });
     return () => { live = false; };
-  }, [field, keyboard, open, env.height, viewport]);
+  }, [field, keyboard, open, env.height, viewport, pinned, pad, footer, footerHeight]);
 
   const drag = useDrag({
     enabled: ready && open, singleTouch: true, axis: below ? "y" : "x",
@@ -177,15 +188,22 @@ export function Sheet({ open, onClose, title, description, children, footer, sid
   const height = below ? Math.max(0, ready ? extent : ceiling) : available;
   const bottom = keyboard + (middle ? (available - height) / 2 : 0);
   const position = below ? { left: safe.left + (span - wide) / 2 } : { [side]: wide === extent ? 0 : extent - wide };
-  const contents = <View onLayout={needsPortalRoot ? e => measure(e.nativeEvent.layout.height) : undefined}
-    style={needsPortalRoot && below ? { transform: [{ translateY: -weltOffset }] } : undefined}>
+  const header = <View onLayout={e => sizeHeader(e.nativeEvent.layout.height)}>
     {below && <View style={paint(env, 0, grip)} />}
     <View style={paint(env, 0, line, head)}>
       <Heading ref={layer.title} style={paint(env, 0, grows)}>{title}</Heading>
       <IconButton label="Close" onClick={layer.close}><CrossIcon /></IconButton>
     </View>
-    <View style={paint(env, 0, body)}>{words(description, true)}{words(children)}</View>
-    {footer != null && <View style={paint(env, 0, actions)}>{words(footer)}</View>}
+  </View>;
+  const buttons = footer != null && <View onLayout={e => sizeFooter(e.nativeEvent.layout.height)}
+    style={paint(env, 0, actions)}>{words(footer)}</View>;
+  const contents = <View onLayout={needsPortalRoot && !pinned ? e => measure(e.nativeEvent.layout.height) : undefined}
+    style={needsPortalRoot && below ? { transform: [{ translateY: -weltOffset }] } : undefined}>
+    {!pinned && header}
+    <View onLayout={e => sizeBody(e.nativeEvent.layout.height)} style={paint(env, 0, body)}>
+      {words(description, true)}{words(children)}
+    </View>
+    {!pinned && buttons}
   </View>;
   return layer.draw(
     <Parent.Provider value={change}>
@@ -193,12 +211,14 @@ export function Sheet({ open, onClose, title, description, children, footer, sid
         style={[paint(env, 0, surface, middle ? rounded : below && lower), style, position,
           { width: wide, height, bottom, paddingBottom: pad, opacity: ready ? 1 : 0 }, depth > 0 && !env.reducedMotion && behind]}>
         <KeyboardContext.Provider value={reveal}>
+          {pinned && header}
           <ScrollView ref={scroll} onLayout={e => resize(e.nativeEvent.layout.height)} style={paint(env, 0, grows)} keyboardShouldPersistTaps="handled"
             scrollEnabled={!below || (!needsPortalRoot && !dragging && extent >= max)}
             scrollEventThrottle={16} onScroll={e => { if (!hand.current) offset.current = Math.max(0, e.nativeEvent.contentOffset.y); }}
-            onContentSizeChange={(_, h) => measure(h)}>
+            onContentSizeChange={(_, h) => { if (!pinned) measure(h); }}>
             {contents}
           </ScrollView>
+          {pinned && buttons}
         </KeyboardContext.Provider>
       </View>
     </Parent.Provider>, modal ? paint(env, 0, scrim) : undefined);

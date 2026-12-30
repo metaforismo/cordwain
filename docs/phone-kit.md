@@ -64,9 +64,9 @@ Welt creates a local portal host inside a view when the app has none. That view 
 </Sheet>
 ```
 
-A bottom sheet starts at the first stop. Give a fraction of the available sheet height, a number of points above one, or `"fit"` for the measured content (the default). `at` is a zero-based index into your array. Leave it out to let the sheet remember its own stop. The heading and footer scroll with the contents so long text remains reachable. Use `side="start"` or `side="end"` with `width` for a side panel. A nested sheet scales its parent unless you set `scaleBehind={false}`.
+A bottom sheet starts at the first stop. Give a fraction of the available sheet height, a number of points above one, or `"fit"` for the measured content (the default). `at` is a zero-based index into your array. Leave it out to let the sheet remember its own stop. The heading and footer stay in place unless together they take more than half the sheet height. Then all three sections scroll together. Use `side="start"` or `side="end"` with `width` for a side panel. A nested sheet scales its parent unless you set `scaleBehind={false}`.
 
-For a nonmodal sheet use `modal={false}` inside a `PortalHost`. Without it the system modal still intercepts touches outside. Supply safe insets through the surrounding measured `SafeArea` or the host. Welt reports keyboard height but cannot restore the previous keyboard or move screen reader focus, and has no system Back handler.
+A standalone native Modal blocks background touches even with `modal={false}`, so wrap the app in a `PortalHost` for a nonmodal sheet. Supply safe insets through the surrounding measured `SafeArea` or the host. Welt reports keyboard height but cannot restore the previous keyboard or move screen reader focus, and has no system Back handler.
 
 <!-- platforms:start -->
 ## Phone availability

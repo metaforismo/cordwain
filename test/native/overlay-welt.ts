@@ -67,3 +67,12 @@ for (const hosted of [false, true]) {
   assert.equal(closed, 1);
   tree.unmount();
 }
+
+import { checkSheetLayout } from "./sheet-layout";
+for (const hosted of [false, true]) for (const large of [false, true]) {
+  env.fontScale = large ? 2 : 1;
+  const sheet = h(Sheet, { open: true, title: "Departure", stops: [320], footer: "Save", onClose() {} }, "Train");
+  const tree = renderRN(hosted ? h(PortalHost, { children: sheet }) : sheet);
+  checkSheetLayout(tree, true, large);
+  tree.unmount();
+}
