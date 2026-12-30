@@ -119,7 +119,7 @@ function decodeUtf8(bytes: Uint8Array): string {
   return out;
 }
 
-const B64_LOOKUP = (() => {
+const B64_LOOKUP = /* @__PURE__ */ (() => {
   const table = new Int16Array(128).fill(-1);
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
   for (let i = 0; i < chars.length; i++) table[chars.charCodeAt(i)] = i;
@@ -375,7 +375,7 @@ export class HostStyleEngine implements HostThemeDriver {
   }
 }
 
-export const defaultHostEngine = new HostStyleEngine();
+export const defaultHostEngine = /* @__PURE__ */ new HostStyleEngine();
 
 /** Called once at module load by compiled `target: "host"` modules to register their `CWHT` bundle. */
 export function registerHostBundle(base64OrBytes: string | Uint8Array, engine: HostStyleEngine = defaultHostEngine): DecodedHostBundle {
