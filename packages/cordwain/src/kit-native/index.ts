@@ -49,3 +49,4 @@ export { Meter, type MeterProps } from "./meter";
 export { Spinner, type SpinnerProps } from "./spinner";
 export { Skeleton, type SkeletonProps } from "./skeleton";
 export { Badge, type BadgeProps } from "./badge";
+export { Avatar, initials, type AvatarProps } from "./avatar";
