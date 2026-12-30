@@ -17,3 +17,4 @@ export { Portal, PortalHost, carryThroughPortals, type PortalHostProps, type Por
 export { SafeArea, useSafeInsets, type Edge, type SafeAreaProps } from "./safe-area";
 export { VisuallyHidden } from "./visually-hidden";
 export type { ClickEvent } from "./kit";
+export { Button, type ButtonProps } from "./button";

@@ -1,0 +1,5 @@
+[
+  { "name": "Button", "prop": "className", "reason": "Phones have no CSS classes.", "instead": "Use style." },
+  { "name": "Button", "prop": "type", "reason": "There is no HTML form on the phone.", "instead": "Call the action in onClick." },
+  { "name": "Button", "prop": "form", "reason": "The host cannot submit an HTML form.", "instead": "Call the action in onClick." }
+]
