@@ -70,35 +70,39 @@ A standalone native Modal blocks background touches even with `modal={false}`, s
 
 ## Dialog and AlertDialog
 
-Give `Dialog` an `open` flag, `onClose`, a `title` and optional `description` and `footer`. Below 640 points it becomes a sheet when a kit input is mounted or the content exceeds half the screen height. Set `narrow="window"` or `narrow="sheet"` to choose. The field tree stays mounted through rotation.
+Give `Dialog` an `open` flag, `onClose`, a `title` and optional `description` and `footer`. Below 640 points it becomes a sheet when a kit input is mounted or the content exceeds half the screen height. Set `narrow="window"` or `narrow="sheet"` to choose. The field tree stays mounted through rotation. Centered dialogs and alerts fit the measured heading, body and footer up to the available height. Both titles start 20 points below the top edge.
 
 Use `AlertDialog` for a question. Give it a description, a verb in `confirm` and an `onConfirm` that may return a promise. The cancel action receives initial accessibility focus. Outside taps do nothing. Set `danger` for destructive actions and `failed` to explain a rejection.
 
 ## ActionSheet
 
-Pass `open`, `onClose`, `title` and an `items` array of actions with a label and an `onSelect` callback. The separate `cancel` action and a downward swipe dismiss the sheet.
+Pass `open`, `onClose`, `title` and an `items` array of actions with a label and an `onSelect` callback. Rows are at least 56 points high. The separate `cancel` action and a downward swipe dismiss the sheet.
 
 ## Menu and ContextMenu
 
-Render the `Menu` trigger with the supplied props, including its ref. Give `items` a label and an `onSelect`, optional icon, hint, checked state, radio, danger or disabled flag. Nested items open a page with Back. Use `type="heading"` or `type="separator"` for groups. Shortcuts stay hidden. `ContextMenu` takes the same items, a label, optional preview and a child function for the long press target. On React Native slide onto a row and let go to choose. Welt uses local layout coordinates and a second tap.
+Render the `Menu` trigger with the supplied props, including its ref. Give `items` a label and an `onSelect`, optional icon, hint, checked state, radio, danger or disabled flag. Nested items open a page with Back. Use `type="heading"` or `type="separator"` for groups. Shortcuts stay hidden. `ContextMenu` takes the same items, a label, optional preview and a child function for the long press target. On React Native the trigger is rendered again above the dimmed page. Keep the trigger render function free of side effects. Slide onto a row and let go to choose. Welt uses local layout coordinates and a second tap.
 
 ## Popover, HoverCard and Tooltip
 
-`Popover` takes a label, trigger and content. Its child function receives a close callback. Below 640 points it opens a sheet unless you set `narrow="window"`. `HoverCard` opens after a hold or pointer delay. Give `Tooltip` a text hint and a child function. A hold shows the hint until 1.5 seconds after release on React Native. Welt lacks release events here, so tap outside to dismiss.
+`Popover` takes a label, trigger and content. Its child function receives a close callback. Below 640 points it opens a sheet unless you set `narrow="window"`. `HoverCard` opens after a hold or pointer delay. Floating cards and hints point to the trigger. Pass `arrow={false}` to hide the pointer. Give `Tooltip` a text hint and a child function. A hold shows the hint until 1.5 seconds after release on React Native. Welt lacks release events here, so tap outside to dismiss.
 
 ## Select and Combobox
 
 Use `options` with a value, label and optional group, icon, hint or disabled flag. Pass `value` and `onChange`, or set `many` and use an array. `renderValue` draws the selected options. Select opens a menu through seven options, a sheet from eight and a search field from fifteen.
 
-Combobox always opens a searchable sheet. Pass an array or a loader receiving the query and an abort signal. A newer query cancels the last one. Supply `known` for preselected remote labels and `onCreate` to accept a new value.
+Combobox always opens a searchable sheet. Search stays above results while space permits. Pass `placeholder` to change the prompt and `empty` to add guidance below the unmatched query. On React Native group headings stick in scrolling sheets. Welt lacks sticky headers and pressed-state feedback. Pass an array or a loader receiving the query and an abort signal. A newer query cancels the last one. Supply `known` for preselected remote labels and `onCreate` to accept a new value.
 
 ## CommandPalette
 
 Supply `open`, `onClose` and commands with an id, label and `run` callback. Optional groups and keywords aid browsing and search. Recent commands stay first while the palette is mounted. On hosts that deliver key events, use the arrows to move, Return to run and Escape to leave.
 
+## Overlay motion
+
+On React Native, reduced motion uses a 120 ms fade without zoom or slide. Welt presents and dismisses these overlays immediately because its adapter lacks completion callbacks for native transitions.
+
 ## Toaster
 
-Mount one `Toaster` near the app root. Call `toast("Saved")` from anywhere. Pass an id to update a notice, or call `closeToast(id)` to dismiss it. The newest three show by default. Choose `place="top"` or swipe towards the bottom edge in the default layout. An action takes a label and a run callback. Errors wait for dismissal unless given a duration.
+Mount one `Toaster` near the app root. Call `toast("Saved")` from anywhere. Pass an id to update a notice, or call `closeToast(id)` to dismiss it. The newest three show by default. Choose `place="top"` or swipe towards the bottom edge in the default layout. An action takes a label and a run callback. Errors stay until dismissed, even with a duration. When more than three are open, tap the stack on React Native to see all notices. Hidden clocks resume with their remaining time. Welt shows up to three in a column.
 
 On React Native the clock pauses in the background and during a touch. Welt reports drags but has no foreground, touch-down or announcement API in this adapter. Both routes move notices inside the highest Cordwain overlay.
 

@@ -72,3 +72,32 @@ test("reduced motion fades sheets in 120ms", () => {
     expect(styleOf(one(tree, "dialog")).transform).toBeUndefined();
   } finally { InterruptibleMotionValue.prototype.to = original; }
 });
+
+test("returning notices only use their remaining time", async () => {
+  const tree = render(h(Toaster, { limit: 1 }));
+  const now = Date.now;
+  try {
+    tree.act(() => { toast("Earlier", { duration: 5000 }); });
+    Date.now = () => now() + 4990;
+    tree.act(() => { toast("Cover", { id: "cover", duration: Infinity }); });
+    Date.now = now;
+    tree.act(() => closeToast("cover"));
+    await act(async () => { await Bun.sleep(75); });
+    expect(tree.findAll(n => n.props.accessibilityLabel === "Earlier")).toHaveLength(0);
+  } finally {
+    Date.now = now;
+    tree.act(() => closeToast());
+  }
+});
+test("small pointers do not inherit panel padding", () => {
+  const tree = render(h(Popover, { open: true, trigger, label: "Info", narrow: "window", children: "Note" }));
+  layout(tree, one(tree, "dialog"), 280, 100);
+  const diamond = byType(tree, "View").find(n => styleOf(n).width === Math.SQRT2 * 7)!;
+  expect(styleOf(diamond).paddingTop).toBe(0);
+  expect(styleOf(diamond).paddingBottom).toBe(0);
+});
+test("large text can use available menu width", () => {
+  updateNativeEnv({ width: 390, fontScale: 2 });
+  const tree = render(h(Menu, { open: true, trigger, items: [{ label: "Reiseverbindung kopieren" }] }));
+  expect(styleOf(one(tree, "menu")).width).toBeGreaterThan(320);
+});

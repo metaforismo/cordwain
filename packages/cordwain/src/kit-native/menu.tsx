@@ -82,7 +82,7 @@ function Floating({ anchor, children, role, label, style, target }: {
   const view = { left: safe.left, top: safe.top, width: env.width - safe.left - safe.right,
     height: env.height - safe.top - Math.max(safe.bottom, keyboard) };
   const tip = role === "menu" || anchor.arrow === false ? 0 : role === "tooltip" ? 5 : 7;
-  const rect = menuPlace(box ?? view, { width: role === "tooltip" ? 220 : 280, height }, view, target && box ? { side: box.top - view.top > view.top + view.height - box.top - box.height ? "top" : "bottom" } : { ...placement, gap: (placement?.gap ?? 6) + tip }, env.rtl);
+  const rect = menuPlace(box ?? view, { width: role === "tooltip" ? 220 : role === "menu" && env.fontScale > 1.4 ? 360 : 280, height }, view, target && box ? { side: box.top - view.top > view.top + view.height - box.top - box.height ? "top" : "bottom" } : { ...placement, gap: (placement?.gap ?? 6) + tip }, env.rtl);
   const { top, left, width, maxHeight, transformOrigin } = rect;
   const ready = !!box && height > 0;
   const value = layer.progress.animated;
@@ -118,7 +118,7 @@ function Pointer({ size, anchor, rect, height }: {
   const offset = size - side / 2;
   return <View pointerEvents="none" style={{ position: "absolute", overflow: "hidden", [edge]: -size,
     ...(vertical ? { width: size * 2, height: size, left: start } : { height: size * 2, width: size, top: start }) }}>
-    <View style={[face, { width: side, height: side, paddingVertical: 0, borderRadius: 0,
+    <View style={[face, { width: side, height: side, paddingTop: 0, paddingBottom: 0, borderRadius: 0,
       [vertical ? "left" : "top"]: offset, [edge]: offset, transform: [{ rotate: "45deg" }] }]} />
   </View>;
 }
